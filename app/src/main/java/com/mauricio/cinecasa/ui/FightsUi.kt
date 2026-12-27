@@ -67,6 +67,20 @@ val BlueCorner = Color(0xFF24467F)
 private val DIAS = listOf("dom", "lun", "mar", "mié", "jue", "vie", "sáb")
 private val MES = listOf("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
 
+// ESPN manda algunos países y pesos en inglés que la traducción base no trae
+private val PAISES = mapOf(
+    "Croatia" to "Croacia", "Türkiye" to "Turquía", "Turkey" to "Turquía", "Switzerland" to "Suiza", "Belgium" to "Bélgica",
+    "Norway" to "Noruega", "Denmark" to "Dinamarca", "Finland" to "Finlandia", "Austria" to "Austria", "Czechia" to "República Checa",
+    "Slovakia" to "Eslovaquia", "Slovenia" to "Eslovenia", "Hungary" to "Hungría", "Romania" to "Rumania", "Greece" to "Grecia",
+    "Ukraine" to "Ucrania", "Belarus" to "Bielorrusia", "Lithuania" to "Lituania", "Latvia" to "Letonia", "Estonia" to "Estonia",
+    "Moldova" to "Moldavia", "Azerbaijan" to "Azerbaiyán", "Tajikistan" to "Tayikistán", "Turkmenistan" to "Turkmenistán",
+    "Northern Ireland" to "Irlanda del Norte", "United Kingdom" to "Reino Unido", "Thailand" to "Tailandia", "Philippines" to "Filipinas",
+    "Egypt" to "Egipto", "Cameroon" to "Camerún", "Iran" to "Irán", "Iraq" to "Irak", "Lebanon" to "Líbano", "Jordan" to "Jordania",
+    "Afghanistan" to "Afganistán", "Iceland" to "Islandia", "Cyprus" to "Chipre", "Bosnia and Herzegovina" to "Bosnia y Herzegovina",
+)
+fun paisUi(p: String) = PAISES[p] ?: p
+fun pesoUi(p: String) = p.replace("Catch Weight", "Peso pactado")
+
 /** «sáb 16 ene · 17:00»; sin hora confirmada lo dice. */
 fun fightDate(e: FightEvent): String {
     val c = Calendar.getInstance().apply { timeInMillis = e.whenMs }
@@ -127,18 +141,19 @@ private fun recLine(f: Fighter) = listOfNotNull(f.rec.ifBlank { null }, f.ko?.ta
 private fun HeroFighter(f: Fighter, color: Color, lost: Boolean, winner: Boolean, modifier: Modifier) {
     val compact = LocalCompact.current
     Column(modifier.alpha(if (lost) 0.55f else 1f), horizontalAlignment = Alignment.CenterHorizontally) {
-        FighterPhoto(f, if (compact) 84.dp else 108.dp, color)
-        Spacer(Modifier.height(8.dp))
+        FighterPhoto(f, if (compact) 84.dp else 88.dp, color)
+        Spacer(Modifier.height(6.dp))
         Text(f.name, color = Color.White, fontSize = if (compact) 16.sp else 21.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
         if (winner) Text("GANÓ", color = Color(0xFF30D158), fontSize = 13.sp, fontWeight = FontWeight.Bold)
         val rec = recLine(f)
         if (rec.isNotBlank()) Text(rec, color = Color(0xFFF2F2F7), fontSize = if (compact) 13.sp else 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-        if (f.country.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
+        val country = paisUi(f.country)
+        if (country.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
             if (f.flag.isNotBlank() && !LocalInspectionMode.current) {
                 AsyncImage(f.flag, null, Modifier.size(16.dp))
                 Spacer(Modifier.width(5.dp))
             }
-            Text(f.country, color = Color(0xFFD1D1D6), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(country, color = Color(0xFFD1D1D6), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (f.stance.isNotBlank()) Text(f.stance, color = Color(0xFFD1D1D6), fontSize = 12.sp)
     }
@@ -152,21 +167,21 @@ fun FightHero(e: FightEvent, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Brush.horizontalGradient(listOf(RedCorner, Color(0xFF17171A), BlueCorner)))) {
         val poster = art(e.poster)
         if (poster != null && !LocalInspectionMode.current) AsyncImage(poster, null, Modifier.matchParentSize().alpha(0.18f), contentScale = ContentScale.Crop)
-        Column(Modifier.fillMaxWidth().padding(horizontal = if (compact) 10.dp else 22.dp, vertical = if (compact) 14.dp else 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = if (compact) 10.dp else 22.dp, vertical = if (compact) 14.dp else 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 e.name.takeIf { e.org != "BOX" } ?: listOf("Box", e.series).filter { it.isNotBlank() }.joinToString(" · "),
                 color = Color(0xFFD1D1D6), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 HeroFighter(m.a, RedCorner, lost = m.b.win, winner = m.a.win, Modifier.weight(1f))
                 Column(Modifier.width(if (compact) 104.dp else 220.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("VS", color = Color.White, fontSize = if (compact) 24.sp else 34.sp, fontWeight = FontWeight.Black)
                     if (e.live) LiveDot(m.live?.takeIf { it.round > 0 }?.let { "Asalto ${it.round}" } ?: "EN VIVO", 14)
                     else Text(fightCountdown(e), color = Color(0xFFFFD60A), fontSize = if (compact) 13.sp else 17.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                    Text(fightDate(e).replace(" · ", "\n"), color = Color.White, fontSize = 13.sp, textAlign = TextAlign.Center)
-                    val extra = listOfNotNull(m.weight.ifBlank { null }, m.rounds.takeIf { it > 0 }?.let { "$it asaltos" })
-                    extra.forEach { Text(it, color = Color(0xFFD1D1D6), fontSize = 12.sp, textAlign = TextAlign.Center) }
+                    Text(if (compact) fightDate(e).replace(" · ", "\n") else fightDate(e), color = Color.White, fontSize = 13.sp, lineHeight = 17.sp, textAlign = TextAlign.Center)
+                    val extra = listOfNotNull(pesoUi(m.weight).ifBlank { null }, m.rounds.takeIf { it > 0 }?.let { "$it asaltos" })
+                    if (extra.isNotEmpty()) Text(extra.joinToString(if (compact) "\n" else " · "), color = Color(0xFFD1D1D6), fontSize = 12.sp, lineHeight = 16.sp, textAlign = TextAlign.Center)
                     m.result?.method?.takeIf { it.isNotBlank() }?.let { Text(it, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
                 }
                 HeroFighter(m.b, BlueCorner, lost = m.a.win, winner = m.b.win, Modifier.weight(1f))
@@ -203,7 +218,7 @@ fun FightTile(e: FightEvent, modifier: Modifier = Modifier, onClick: () -> Unit)
             Text(how.joinToString(" · "), color = C.Low, fontSize = 12.sp, maxLines = 1)
         } else {
             Text(fightDate(e), color = C.Mid, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(e.city.ifBlank { e.venue }.ifBlank { m.weight }, color = C.Low, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(e.city.ifBlank { e.venue }.ifBlank { pesoUi(m.weight) }, color = C.Low, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -236,10 +251,22 @@ fun FightsScreen() {
 
     LazyColumn(state = col, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item("hero") {
-            Column(Modifier.padding(horizontal = side).padding(top = if (compact) 0.dp else 16.dp)) {
-                if (compact) PhoneTopBar("Peleas")
-                // La hora del reloj de la tele va en esa esquina
-                if (!compact) Spacer(Modifier.height(18.dp))
+            Column(Modifier.padding(horizontal = side).padding(top = if (compact) 0.dp else 12.dp)) {
+                val filters: @Composable () -> Unit = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("" to "Todo", "UFC" to "UFC", "PFL" to "PFL", "BOX" to "Box").forEach { (k, t) ->
+                            Pill(t, filter == k, { filter = k; nav.state["fight_filter"] = k }, Modifier.rememberFocus(mem, "f:$k"))
+                        }
+                    }
+                }
+                // En la tele el título y los filtros van en un solo renglón, para que se vea más abajo
+                if (compact) { PhoneTopBar("Peleas"); Spacer(Modifier.height(6.dp)); filters() }
+                else Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Peleas", color = C.Hi, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.width(20.dp))
+                    filters()
+                }
+                Spacer(Modifier.height(10.dp))
                 if (hero != null) {
                     FightHero(hero)
                     Spacer(Modifier.height(10.dp))
@@ -247,21 +274,14 @@ fun FightsScreen() {
                 } else Text("No hay peleas de ${if (filter == "BOX") "box" else filter} anunciadas por ahora.", color = C.Mid, fontSize = 14.sp)
             }
         }
-        item("filters") {
-            LazyRow(contentPadding = PaddingValues(horizontal = side, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(listOf("" to "Todo", "UFC" to "UFC", "PFL" to "PFL", "BOX" to "Box"), key = { it.first }) { (k, t) ->
-                    Pill(t, filter == k, { filter = k; nav.state["fight_filter"] = k }, Modifier.rememberFocus(mem, "f:$k"))
-                }
-            }
-        }
         if (s.error != null) item("err") { Text(s.error, color = C.Warn, fontSize = 13.sp, modifier = Modifier.padding(horizontal = side)) }
 
-        fun row(id: String, title: String?, list: List<FightEvent>) {
+        fun row(id: String, title: String, list: List<FightEvent>) {
             if (list.isEmpty()) return
             item(id) {
                 val rs = remember { nav.state.getOrPut("fight_row_$id") { LazyListState() } as LazyListState }
                 Column {
-                    if (title != null) SectionTitle(title, Modifier.padding(start = side))
+                    SectionTitle(title, Modifier.padding(start = side))
                     LazyRow(state = rs, contentPadding = PaddingValues(horizontal = side, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         items(list, key = { it.id }) { e -> FightTile(e, Modifier.rememberFocus(mem, "$id/${e.id}")) { open(e) } }
                     }
@@ -270,10 +290,22 @@ fun FightsScreen() {
         }
         row("live", "En vivo", rows.live)
         row("week", "Esta semana", rows.thisWeek)
-        if (rows.weeks.isNotEmpty()) item("later") { SectionTitle("Próximas semanas", Modifier.padding(start = side)) }
-        rows.weeks.forEach { (label, list) ->
-            item("wl:$label") { Text(label, color = C.Mid, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = side)) }
-            row("w:$label", null, list)
+        // Una sola fila, con cada semana y su rótulo: así no quedan renglones casi vacíos
+        if (rows.weeks.isNotEmpty()) item("later") {
+            val rs = remember { nav.state.getOrPut("fight_row_later") { LazyListState() } as LazyListState }
+            Column {
+                SectionTitle("Próximas semanas", Modifier.padding(start = side))
+                LazyRow(state = rs, contentPadding = PaddingValues(horizontal = side, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(30.dp)) {
+                    items(rows.weeks, key = { it.first }) { (label, list) ->
+                        Column {
+                            Text(label, color = C.Mid, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 6.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                list.forEach { e -> FightTile(e, Modifier.rememberFocus(mem, "later/${e.id}")) { open(e) } }
+                            }
+                        }
+                    }
+                }
+            }
         }
         row("important", "Eventos importantes", rows.important)
         row("results", "Resultados", rows.results)

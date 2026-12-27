@@ -120,7 +120,7 @@ class FightsTest {
         assertTrue(r.important.all { it.important })
         assertTrue(r.results.any { it.name.startsWith("UFC 335") })
         assertTrue(FightParse.rows(Peleas.all(), Peleas.AHORA, "BOX").weeks.flatMap { it.second }.all { it.org == "BOX" })
-        assertEquals("La semana que entra", FightParse.weekLabel(FightParse.weekStart(Peleas.AHORA + 8 * 86400_000L), Peleas.AHORA))
+        assertEquals("La semana que entra", FightParse.weekLabel(FightParse.weekStart(Peleas.AHORA + 2 * 86400_000L), Peleas.AHORA))
     }
 
     /** Una pelea de box sin hora sigue saliendo todo su día, aunque en UTC ya haya «pasado». */

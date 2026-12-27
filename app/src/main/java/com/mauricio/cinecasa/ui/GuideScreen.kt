@@ -267,9 +267,9 @@ fun GuideScreen(loader: GuideLoader = GuideLoader.default) {
                                                 .pointerInput(k.id, b) { detectTapGestures { row = i; time = maxOf(b.start, v); select(k, b) } },
                                             contentAlignment = Alignment.CenterStart,
                                         ) {
-                                            if (width > 26.dp) Column(Modifier.padding(horizontal = 7.dp)) {
+                                            if (width > 46.dp) Column(Modifier.padding(horizontal = 7.dp)) {
                                                 Text(
-                                                    b.prog?.title?.ifBlank { null } ?: if (loaded[k.id] == null) "Cargando…" else if (loaded[k.id].isNullOrEmpty()) "Sin guía" else "Sin información",
+                                                    b.prog?.title?.ifBlank { null } ?: if (loaded[k.id] == null) "Cargando…" else if (loaded[k.id].isNullOrEmpty()) "Sin guía" else "Sin datos",
                                                     color = if (on) C.OnAccent else if (b.prog == null || b.end <= now) C.Low else C.Hi,
                                                     fontSize = 13.sp, fontWeight = if (airing) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                                 )
@@ -282,7 +282,7 @@ fun GuideScreen(loader: GuideLoader = GuideLoader.default) {
                         }
                     }
                     // Línea de «ahora»
-                    if (now >= v && now < v + span) Box(Modifier.offset(x = chanW + x(now)).width(2.dp).fillMaxHeight().background(Live))
+                    if (now >= v && now < v + span) Box(Modifier.offset(x = chanW + x(now)).width(1.5.dp).fillMaxHeight().background(Live.copy(alpha = 0.5f)))
                 }
             }
         }

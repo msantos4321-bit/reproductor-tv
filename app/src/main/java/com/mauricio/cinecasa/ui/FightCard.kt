@@ -249,37 +249,45 @@ private fun BoutSide(f: Fighter, color: Color, lost: Boolean, right: Boolean, mo
         if (!right) { photo(); Spacer(Modifier.width(if (compact) 8.dp else 12.dp)) }
         Column(Modifier.weight(1f, fill = false), horizontalAlignment = if (right) Alignment.End else Alignment.Start) {
             val align = if (right) TextAlign.End else TextAlign.Start
-            Text(f.name, color = C.Hi, fontSize = if (compact) 13.sp else 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = align)
+            Text(f.name, color = C.Hi, fontSize = if (compact) 13.sp else 16.sp, lineHeight = if (compact) 17.sp else 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = align)
             if (f.win) Text("✓ Ganó", color = C.Good, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             if (f.rec.isNotBlank()) Text(f.rec, color = C.Mid, fontSize = 12.sp, textAlign = align)
-            if (f.country.isNotBlank()) Text(f.country, color = C.Low, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = align)
+            if (f.country.isNotBlank()) Text(paisUi(f.country), color = C.Low, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = align)
         }
         if (right) { Spacer(Modifier.width(if (compact) 8.dp else 12.dp)); photo() }
     }
+}
+
+/** Lo del centro: resultado, asalto en vivo o peso y asaltos. */
+@Composable
+private fun BoutInfo(b: Bout) {
+    val r = b.result
+    val compact = LocalCompact.current
+    val lines = ArrayList<String>()
+    if (b.live != null) LiveDot("Asalto ${b.live.round} · ${b.live.clock}", 12)
+    else if (r != null) {
+        val how = listOfNotNull(r.method.ifBlank { null }, r.round.takeIf { it > 0 }?.let { "Asalto $it" }, r.time.takeIf { it.isNotBlank() && it != "0:00" })
+        if (how.isNotEmpty()) Text(how.joinToString(if (compact) " · " else "\n"), color = C.Hi, fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+    } else if (!compact) Text("vs", color = C.Low, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+    if (b.weight.isNotBlank()) lines += pesoUi(b.weight)
+    if (r == null && b.rounds > 0) lines += "${b.rounds} asaltos"
+    if (lines.isNotEmpty()) Text(lines.joinToString(if (compact) " · " else "\n"), color = C.Low, fontSize = 12.sp, lineHeight = 16.sp, textAlign = TextAlign.Center)
 }
 
 @Composable
 fun BoutRow(b: Bout, modifier: Modifier = Modifier) {
     val compact = LocalCompact.current
     FocusCard(modifier.fillMaxWidth(), pad = if (compact) 10.dp else 14.dp) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            BoutSide(b.a, RedCorner, lost = b.b.win, right = false, Modifier.weight(1f))
-            Column(Modifier.width(if (compact) 88.dp else 180.dp).padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                val r = b.result
-                when {
-                    b.live != null -> {
-                        LiveDot("EN VIVO", 12)
-                        Text("Asalto ${b.live.round} · ${b.live.clock}", color = C.Hi, fontSize = 12.sp, textAlign = TextAlign.Center)
-                    }
-                    r != null -> {
-                        if (r.method.isNotBlank()) Text(r.method, color = C.Hi, fontSize = 13.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                        if (r.round > 0) Text("Asalto ${r.round}" + if (r.time.isNotBlank() && r.time != "0:00") " · ${r.time}" else "", color = C.Mid, fontSize = 12.sp, textAlign = TextAlign.Center)
-                    }
-                    else -> Text("vs", color = C.Low, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                }
-                if (b.weight.isNotBlank()) Text(b.weight, color = C.Low, fontSize = 12.sp, textAlign = TextAlign.Center)
-                if (r == null && b.rounds > 0) Text("${b.rounds} asaltos", color = C.Low, fontSize = 12.sp)
+        // En el celular lo del centro va arriba: en medio no caben los nombres
+        if (compact) {
+            Column(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) { BoutInfo(b) }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                BoutSide(b.a, RedCorner, lost = b.b.win, right = false, Modifier.weight(1f))
+                BoutSide(b.b, BlueCorner, lost = b.a.win, right = true, Modifier.weight(1f))
             }
+        } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            BoutSide(b.a, RedCorner, lost = b.b.win, right = false, Modifier.weight(1f))
+            Column(Modifier.width(180.dp).padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) { BoutInfo(b) }
             BoutSide(b.b, BlueCorner, lost = b.a.win, right = true, Modifier.weight(1f))
         }
     }
