@@ -79,6 +79,9 @@ data class Catalog(
     private val channelsByCat: Map<String, List<Channel>> by lazy { channelCopies.groupBy { it.cat } }
     val channelCounts: Map<String, Int> by lazy { channelsByCat.mapValues { it.value.size } }
     fun channelsIn(cat: String): List<Channel> = channelsByCat[cat].orEmpty()
+    private val catsOfChannel: Map<Int, List<String>> by lazy { channelCopies.groupBy({ it.id }, { it.cat }) }
+    /** ¿El canal está en alguna de estas categorías, sea cual sea la copia que se tenga a la mano? */
+    fun channelInAny(id: Int, cats: Set<String>): Boolean = catsOfChannel[id].orEmpty().any { it in cats }
     /** Canales de varias categorías (deportes), cada uno una vez. */
     fun channelsIn(cats: Set<String>): List<Channel> = channelCopies.filter { it.cat in cats }.distinctBy { it.id }
     fun channelsOutside(cats: Set<String>): List<Channel> = channelCopies.filter { it.cat !in cats }.distinctBy { it.id }

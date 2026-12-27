@@ -371,7 +371,7 @@ object Sports {
             val n = ch.norm
             val sh = hw.any { n.contains(it) }; val sa = aw.any { n.contains(it) }
             var s = 0
-            if (sh && sa) s = 100 else if (sh || sa) s = if (ch.cat in sportsCats) 60 else 0
+            if (sh && sa) s = 100 else if (sh || sa) s = if (c.channelInAny(ch.id, sportsCats)) 60 else 0
             if (s > 0) scored[ch.id] = maxOf(scored[ch.id] ?: 0, s)
         }
         epgHits[ev.key]?.forEach { id -> scored[id] = maxOf(scored[id] ?: 0, 90) }
@@ -381,7 +381,7 @@ object Sports {
         if (res.isNotEmpty()) for (ch in c.visChannels) {
             if (ch.id in scored) continue
             val n = " " + ch.norm + " "
-            if (res.any { it.containsMatchIn(n) }) scored[ch.id] = if (ch.cat in sportsCats) 40 else 25
+            if (res.any { it.containsMatchIn(n) }) scored[ch.id] = if (c.channelInAny(ch.id, sportsCats)) 40 else 25
         }
         return scored.entries.sortedByDescending { it.value }.mapNotNull { c.channelById[it.key] }.take(12)
     }

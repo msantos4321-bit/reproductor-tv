@@ -194,6 +194,7 @@ class MySpaceTest {
         assertEquals(listOf(7), c.channelsIn(setOf("a", "b")).map { it.id })
         assertEquals(listOf(7), c.visChannels.map { it.id })
         assertEquals(mapOf("a" to 1, "b" to 1), c.channelCounts)
+        assertTrue(c.channelInAny(7, setOf("b")))
         val r = Repo.searchLocal("titulo")
         assertEquals("sin repetidos al buscar", listOf(1, 2), r.movies.map { it.id }.sorted())
         assertEquals(listOf(7), Repo.searchLocal("canal").channels.map { it.id })
