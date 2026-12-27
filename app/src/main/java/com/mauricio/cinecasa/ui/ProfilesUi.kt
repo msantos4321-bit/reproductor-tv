@@ -167,7 +167,7 @@ fun ProfilePicker(onManage: () -> Unit) {
                 ActionButton("Administrar perfiles", onManage, icon = Icons.Filled.Edit)
             }
             if (msg.isNotEmpty()) Text(msg, color = C.Warn, fontSize = 13.sp)
-            Text("Invitado no guarda nada: ni lo que ves, ni tu lista.", color = C.Low, fontSize = 12.sp)
+            Text("Invitado no guarda nada: ni lo que ves, ni lo que guardas.", color = C.Low, fontSize = 12.sp)
         }
     }
 

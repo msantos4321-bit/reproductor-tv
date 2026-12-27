@@ -73,7 +73,7 @@ fun channelsFor(cat: String, c: Catalog, favs: List<Int>, recent: List<Int>): Li
     FAVS -> favs.mapNotNull { c.channelById[it] }.filter { c.visibleCat(it.cat) }
     RECENT -> recent.mapNotNull { c.channelById[it] }.filter { c.visibleCat(it.cat) }
     ALLCH -> c.visChannels
-    else -> c.visChannels.filter { it.cat == cat }
+    else -> c.channelsIn(cat)
 }
 
 /** Guía corta (ahora / después) que se pide solo cuando el canal se queda en pantalla. */
@@ -116,7 +116,7 @@ fun LiveScreen(sportsOnly: Boolean = false) {
     val sportsIds = remember(c) { com.mauricio.cinecasa.data.SportsCats.ids(c) }
     val hideSports = !sportsOnly && com.mauricio.cinecasa.data.Prefs.sportsHideFromLive && sportsIds.isNotEmpty()
     val base = remember(c, sportsIds, sportsOnly, hideSports) {
-        when { sportsOnly -> c.visChannels.filter { it.cat in sportsIds }; hideSports -> c.visChannels.filter { it.cat !in sportsIds }; else -> c.visChannels }
+        when { sportsOnly -> c.channelsIn(sportsIds); hideSports -> c.channelsOutside(sportsIds); else -> c.visChannels }
     }
     var cat by remember { mutableStateOf((nav.state["${pre}_cat"] as? String) ?: if (favs.isNotEmpty() && !sportsOnly) FAVS else ALLCH) }
     var focusedCh by remember { mutableStateOf<Channel?>(null) }
@@ -150,7 +150,7 @@ fun LiveScreen(sportsOnly: Boolean = false) {
             }
         }
     }
-    val counts = remember(c) { c.visChannels.groupingBy { it.cat }.eachCount() }
+    val counts = remember(c) { c.channelCounts }
     val list = remember(c, cat, favs, recent, base) { if (cat == ALLCH) base else channelsFor(cat, c, favs, recent) }
 
     if (c.channels.isEmpty() || (sportsOnly && base.isEmpty())) {

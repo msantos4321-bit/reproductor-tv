@@ -168,7 +168,7 @@ fun MovieDetailScreen(vod0: Vod) {
         val v = vod
         value = withContext(Dispatchers.Default) {
             val mine = c.movieVariants(vod0).map { it.id }.toSet() + v.id
-            c.dedupeMovies(c.visMovies.filter { it.cat == v.cat && it.id !in mine }.sortedByDescending { it.added }).take(24)
+            c.dedupeMovies(c.moviesByCat[v.cat].orEmpty().filter { it.id !in mine }.sortedByDescending { it.added }).take(24)
         }
     }
 
@@ -210,7 +210,7 @@ fun MovieDetailScreen(vod0: Vod) {
                 ActionButton("Tráiler", { openTrailer(ctx, i?.trailer.orEmpty(), vod.title, vod.year, i?.tmdb?.ifBlank { null } ?: vod.tmdb, false) }, icon = Icons.Filled.OndemandVideo)
                 DownloadButton(movieItem(vod))
                 ActionButton(
-                    if (inList) "En mi lista" else "Mi lista",
+                    if (inList) "En Mi espacio" else "Agregar a Mi espacio",
                     { Library.toggleList("movie", vod.id, vod.title, vod.icon) },
                     icon = if (inList) Icons.Filled.Check else Icons.Filled.Add,
                 )
@@ -302,7 +302,7 @@ fun ShowDetailScreen(show0: Show) {
                     }, icon = Icons.Filled.Download)
                 }
                 ActionButton(
-                    if (inList) "En mi lista" else "Mi lista",
+                    if (inList) "En Mi espacio" else "Agregar a Mi espacio",
                     { Library.toggleList("series", show.id, show.title, show.cover) },
                     icon = if (inList) Icons.Filled.Check else Icons.Filled.Add,
                 )

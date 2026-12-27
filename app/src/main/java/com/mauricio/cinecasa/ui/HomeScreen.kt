@@ -74,7 +74,7 @@ sealed interface Tile {
 data class HomeRow(val id: String, val title: String, val tiles: List<Tile>, val wide: Boolean = false, val top10: Boolean = false)
 
 fun heroFor(t: Tile, c: Catalog): Hero = when (t) {
-    is Tile.Ch -> Hero(t.key, t.ch.name, listOf("En vivo", c.liveCatName[t.ch.cat].orEmpty()), 0f, "Presiona OK para volver a este canal.", "")
+    is Tile.Ch -> Hero(t.key, t.ch.name, listOf("En vivo", c.liveCatName[t.ch.cat].orEmpty()), 0f, "Canal en vivo que puedes volver a ver ahora mismo.", "", t.ch.icon)
     is Tile.M -> {
         val i = Repo.cachedVodInfo(t.v.id)
         Hero(t.key, t.v.title, listOf(yearStr(t.v.year), TextUtil.duration(i?.durationSecs ?: 0), i?.genre.orEmpty(), c.vodCatName[t.v.cat].orEmpty()),
@@ -84,7 +84,8 @@ fun heroFor(t: Tile, c: Catalog): Hero = when (t) {
         t.s.backdrop.ifBlank { t.s.cover }, t.s.cover)
     is Tile.P -> {
         val bg = if (t.p.kind == "movie") Repo.cachedVodInfo(t.p.id)?.backdrop.orEmpty() else c.showById[t.p.seriesId]?.backdrop.orEmpty()
-        Hero(t.key, t.p.title, listOf(t.p.subtitle, if (t.p.pos <= 0) "Siguiente episodio" else "Quedan ${TextUtil.duration(((t.p.dur - t.p.pos) / 1000).toInt())}"), 0f, "", bg.ifBlank { t.p.image }, t.p.image)
+        Hero(t.key, t.p.title, listOf(t.p.subtitle, if (t.p.pos <= 0) "Siguiente episodio" else "Quedan ${TextUtil.duration(((t.p.dur - t.p.pos) / 1000).toInt())}"), 0f,
+            if (t.p.kind == "movie") Repo.cachedVodInfo(t.p.id)?.plot.orEmpty() else c.showById[t.p.seriesId]?.plot.orEmpty(), bg.ifBlank { t.p.image }, t.p.image)
     }
     is Tile.L -> when (t.s.kind) {
         "movie" -> c.movieById[t.s.id]?.let { heroFor(Tile.M(it), c) }
@@ -100,7 +101,7 @@ fun openTile(t: Tile, nav: Nav, c: Catalog) {
         is Tile.M -> nav.go(Route.MovieDetail(t.v))
         is Tile.S -> nav.go(Route.ShowDetail(t.s))
         is Tile.L -> (if (t.s.kind == "movie") c.movieById[t.s.id]?.let { Route.MovieDetail(it) } else c.showById[t.s.id]?.let { Route.ShowDetail(it) })
-            ?.let { nav.go(it) } ?: titleGone(c, t.s.title, "Quitar de mi lista") { if (Library.inList(t.s.kind, t.s.id)) Library.toggleList(t.s.kind, t.s.id, t.s.title, t.s.image) }
+            ?.let { nav.go(it) } ?: titleGone(c, t.s.title, "Quitar de Mi espacio") { if (Library.inList(t.s.kind, t.s.id)) Library.toggleList(t.s.kind, t.s.id, t.s.title, t.s.image) }
         is Tile.P -> resumeProgress(t.p, nav, c)
         is Tile.Ch -> nav.playLive(t.list, t.list.indexOf(t.ch).coerceAtLeast(0))
     }
@@ -140,13 +141,17 @@ fun HomeScreen() {
     // Lo de cada persona es poco: se calcula aparte y va primero
     val mine = remember(c, progress, myList, favCh, recentCh, who) { buildMyRows(c) }
     val rows = remember(mine, catalogRows) { mine + catalogRows?.rows.orEmpty() }
-    var hero by remember { mutableStateOf<Hero?>(null) }
     var focusedTile by remember { mutableStateOf<Tile?>(null) }
+    // La portada sigue a la tarjeta enfocada; antes de que haya foco muestra la primera, así nunca está vacía
+    val shownTile = remember(rows, focusedTile) {
+        rows.firstNotNullOfOrNull { r -> r.tiles.firstOrNull { it.key == focusedTile?.key } } ?: rows.firstOrNull()?.tiles?.firstOrNull()
+    }
+    var infoTick by remember { mutableStateOf(0) }
+    val hero = remember(shownTile, c, infoTick) { shownTile?.let { heroFor(it, c) } }
 
     // Al detenerse en una película, se pide su ficha para mostrar sinopsis y fondo
-    LaunchedEffect(focusedTile) {
-        val t = focusedTile ?: return@LaunchedEffect
-        hero = heroFor(t, c)
+    LaunchedEffect(shownTile?.key) {
+        val t = shownTile ?: return@LaunchedEffect
         delay(450)
         val id = when (t) {
             is Tile.M -> t.v.id
@@ -154,35 +159,15 @@ fun HomeScreen() {
             is Tile.L -> if (t.s.kind == "movie") t.s.id else 0
             else -> 0
         }
-        if (id > 0 && Repo.cachedVodInfo(id) == null) {
-            Repo.vodInfo(id)
-            if (focusedTile == t) hero = heroFor(t, c)
-        }
+        if (id > 0 && Repo.cachedVodInfo(id) == null && Repo.vodInfo(id) != null) infoTick++
     }
 
     val compact = LocalCompact.current
     val side = if (compact) 16.dp else 28.dp
     Box(Modifier.fillMaxSize()) {
-        // Fondo del destacado
-        if (!compact) AnimatedContent(hero, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "bg",
-            modifier = Modifier.fillMaxWidth(0.72f).fillMaxHeight(0.62f).align(Alignment.TopEnd)) { hh ->
-            Box(Modifier.fillMaxSize()) {
-                Img(hh?.image, Modifier.fillMaxSize(), fallback = hh?.fallback)
-                Scrim()
-            }
-        }
+        if (!compact) TvHeroBackground(hero, Modifier.fillMaxWidth(0.74f).fillMaxHeight().align(Alignment.TopEnd))
         Column(Modifier.fillMaxSize()) {
-            // Texto del destacado
-            if (!compact) Column(Modifier.fillMaxWidth(0.55f).height(196.dp).padding(start = 28.dp, top = 30.dp)) {
-                val h = hero
-                if (h != null) {
-                    Text(h.title, color = C.Hi, fontSize = 30.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Spacer(Modifier.height(8.dp))
-                    MetaLine(h.meta, rating = h.rating)
-                    Spacer(Modifier.height(10.dp))
-                    Text(h.plot, color = C.Mid, fontSize = 14.sp, maxLines = 4, overflow = TextOverflow.Ellipsis, lineHeight = 20.sp)
-                }
-            }
+            if (!compact) TvHero(shownTile, hero, c)
             LazyColumn(
                 state = colState,
                 modifier = Modifier.fillMaxSize(),
@@ -226,7 +211,8 @@ fun HomeScreen() {
         if (catalogRows == null) CenterMessage("Preparando tu inicio…", loading = true)
         else if (!compact) CenterMessage("No hay títulos para este perfil")
     }
-    RestoreFocus(mem, firstFr, ready = rows.isNotEmpty())
+    // En el celular no se pide el foco: deslizaba la pantalla sola y escondía el encabezado
+    if (!compact) RestoreFocus(mem, firstFr, ready = rows.isNotEmpty())
 }
 
 @Composable
@@ -264,7 +250,7 @@ private fun buildMyRows(c: Catalog): List<HomeRow> {
     val cw = Library.continueWatching()
     if (cw.isNotEmpty()) rows += HomeRow("cw", if (who != null) "Continuar viendo, $who" else "Continuar viendo", cw.map { Tile.P(it) }, wide = true)
     val ml = Library.myList.value
-    if (ml.isNotEmpty()) rows += HomeRow("ml", if (who != null) "La lista de $who" else "Mi lista", ml.map { Tile.L(it) })
+    if (ml.isNotEmpty()) rows += HomeRow("ml", "En tu espacio", ml.map { Tile.L(it) })
     val favCh = Library.favChannels.value.mapNotNull { c.channelById[it] }.filter { c.visibleCat(it.cat) }
     if (favCh.isNotEmpty()) rows += HomeRow("fch", "Tus canales favoritos", favCh.map { Tile.Ch(it, favCh) }, wide = true)
     val recentCh = Library.recentChannels.value.mapNotNull { c.channelById[it] }.filter { c.visibleCat(it.cat) && it !in favCh }.take(15)
@@ -305,8 +291,8 @@ private fun buildCatalogRows(c: Catalog, trending: Pair<List<String>, List<Strin
     if (showsTop.size >= 6) rows += HomeRow("tops", "Series muy bien calificadas", showsTop.map { Tile.S(it) })
 
     // Filas por categoría (las más grandes primero, alternando películas y series)
-    val byCatM = movies.groupBy { it.cat }
-    val byCatS = shows.groupBy { it.cat }
+    val byCatM = c.moviesByCat
+    val byCatS = c.showsByCat
     val mc = c.visVodCats.filter { (byCatM[it.id]?.size ?: 0) >= 8 }.take(8)
     val sc = c.visSeriesCats.filter { (byCatS[it.id]?.size ?: 0) >= 8 }.take(5)
     val n = maxOf(mc.size, sc.size)
@@ -323,42 +309,29 @@ private fun buildCatalogRows(c: Catalog, trending: Pair<List<String>, List<Strin
 
 
 
-/** Celular: encabezado tipo iPhone (título grande, accesos rápidos y un destacado grande). */
+/** Celular: encabezado tipo iPhone (título grande, accesos rápidos y la portada). */
 @Composable
 private fun PhoneHomeHeader(rows: List<HomeRow>, c: Catalog) {
     val nav = LocalNav.current
-    val featured = remember(rows) { rows.firstOrNull { it.id == "est" || it.id == "newm" }?.tiles?.firstOrNull() ?: rows.firstOrNull { !it.wide }?.tiles?.firstOrNull() }
-    var hero by remember(featured) { mutableStateOf(featured?.let { heroFor(it, c) }) }
-    LaunchedEffect(featured) {
-        val t = featured as? Tile.M ?: return@LaunchedEffect
-        if (Repo.cachedVodInfo(t.v.id) == null) { Repo.vodInfo(t.v.id); hero = heroFor(t, c) }
+    // Primero lo que ibas viendo; si no, un estreno
+    val featured = remember(rows) {
+        (rows.firstOrNull { it.id == "cw" } ?: rows.firstOrNull { it.id == "est" || it.id == "newm" } ?: rows.firstOrNull { !it.wide } ?: rows.firstOrNull())?.tiles?.firstOrNull()
+    }
+    var infoTick by remember { mutableStateOf(0) }
+    val hero = remember(featured, c, infoTick) { featured?.let { heroFor(it, c) } }
+    LaunchedEffect(featured?.key) {
+        val id = when (val t = featured) { is Tile.M -> t.v.id; is Tile.P -> if (t.p.kind == "movie") t.p.id else 0; else -> 0 }
+        if (id > 0 && Repo.cachedVodInfo(id) == null && Repo.vodInfo(id) != null) infoTick++
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         PhoneTopBar("CineCasa")
         androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             item { Pill("Películas", false, { nav.go(Route.Movies()) }) }
             item { Pill("Series", false, { nav.go(Route.Series()) }) }
-            item { Pill("Mi lista", false, { nav.go(Route.MyList) }) }
+            item { Pill("Mi espacio", false, { nav.go(Route.MyList) }) }
             item { Pill("En vivo", false, { nav.go(Route.Live) }) }
         }
-        val h = hero
-        if (featured != null && h != null) {
-            Box(
-                Modifier.fillMaxWidth().height(run {
-                    // En el celular acostado el destacado no debe tapar toda la pantalla
-                    val cfg = androidx.compose.ui.platform.LocalConfiguration.current
-                    minOf((cfg.screenWidthDp - 32) / 1.6f, cfg.screenHeightDp * 0.5f).dp
-                }).clip(RoundedCornerShape(16.dp)).background(C.Panel2)
-                    .clickable { openTile(featured, nav, c) },
-            ) {
-                Img(h.image, Modifier.fillMaxSize(), fallback = h.fallback)
-                Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(0.45f to androidx.compose.ui.graphics.Color.Transparent, 1f to androidx.compose.ui.graphics.Color(0xE6000000))))
-                Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
-                    Text(h.title, color = androidx.compose.ui.graphics.Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(h.meta.filter { it.isNotBlank() }.distinct().take(3).joinToString(" · "), color = androidx.compose.ui.graphics.Color(0xFFD1D1D6), fontSize = 13.sp, maxLines = 1)
-                }
-            }
-        }
+        if (featured != null && hero != null) PhoneHero(featured, hero, c)
     }
 }
 

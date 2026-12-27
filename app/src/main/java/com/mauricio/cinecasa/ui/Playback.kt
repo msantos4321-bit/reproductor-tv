@@ -40,11 +40,12 @@ fun movieItem(v: Vod): PlayItem? {
 
 fun episodeItems(showId: Int, showTitle: String, fallbackImage: String, info: SeriesInfo): List<PlayItem> {
     val x = Repo.xtream() ?: return emptyList()
+    val lastId = (info.allEpisodes.lastOrNull { it.season > 0 } ?: info.allEpisodes.lastOrNull())?.id
     return info.allEpisodes.map { e ->
         PlayItem(
             key = "episode:${e.id}", kind = "episode", id = e.id, seriesId = showId, url = x.episodeUrl(e.id, e.ext),
             title = showTitle, subtitle = "T${e.season}:E${e.num} · ${episodeName(e, showTitle)}",
-            image = e.image.ifBlank { fallbackImage }, season = e.season, ep = e.num,
+            image = e.image.ifBlank { fallbackImage }, season = e.season, ep = e.num, last = e.id == lastId,
         )
     }
 }

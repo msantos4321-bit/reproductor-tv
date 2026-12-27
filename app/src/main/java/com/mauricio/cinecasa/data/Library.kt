@@ -56,6 +56,10 @@ object Library {
     private val _recentChannels = MutableStateFlow<List<Int>>(emptyList())
     val recentChannels: StateFlow<List<Int>> get() = _recentChannels
 
+    /** Lo que ya terminaste («película:5», «series:7») y cuándo: la sección «Ya vistas». */
+    private val _seen = MutableStateFlow<Map<String, Long>>(emptyMap())
+    val seen: StateFlow<Map<String, Long>> get() = _seen
+
     fun init(ctx: Context) {
         appCtx = ctx.applicationContext
     }
@@ -74,6 +78,8 @@ object Library {
             _progress.value = emptyMap(); _myList.value = emptyList(); _watched.value = emptySet()
             _favChannels.value = emptyList(); _recentChannels.value = emptyList()
             Teams.load(null, null)
+            SavedFights.load(null)
+            _seen.value = emptyMap()
             return
         }
         _progress.value = try {
@@ -88,6 +94,11 @@ object Library {
         _favChannels.value = intList("favch")
         _recentChannels.value = intList("recentch")
         Teams.load(p.getString("teams", "[]"), p.getString("nospoil", "[]"))
+        SavedFights.load(p.getString("fights", "[]"))
+        _seen.value = try {
+            val o = JSONObject(p.getString("seen", "{}") ?: "{}")
+            o.keys().asSequence().associateWith { o.optLong(it) }
+        } catch (e: Exception) { emptyMap() }
     }
 
     /** La primera vez, lo que ya tenías guardado (antes de los perfiles) pasa a tu perfil principal. */
@@ -114,6 +125,27 @@ object Library {
         emit("recentch", "list", JSONObject().put("ids", JSONArray(_recentChannels.value)))
         Teams.list.value.forEach { f -> with(Teams) { emit("team", f.key, f.toJson()) } }
         Teams.noSpoil.value.forEach { emit("nospoil", it, JSONObject().put("on", true)) }
+        SavedFights.list.value.forEach { f -> with(SavedFights) { emit("fight", f.id, f.toJson()) } }
+        _seen.value.forEach { emit("seen", it.key, JSONObject().put("at", it.value)) }
+    }
+
+    internal fun fightChanged(id: String, data: JSONObject?) {
+        sp?.edit()?.putString("fights", SavedFights.dump())?.apply()
+        emit("fight", id, data, data == null)
+    }
+
+    fun markSeen(key: String) {
+        val now = System.currentTimeMillis()
+        if (now - (_seen.value[key] ?: 0L) < 60_000) return // durante los créditos se guarda cada rato
+        _seen.value = (_seen.value + (key to now)).entries.sortedByDescending { it.value }.take(300).associate { it.key to it.value }
+        persistSeen()
+        emit("seen", key, JSONObject().put("at", now))
+    }
+
+    private fun persistSeen() {
+        val o = JSONObject()
+        _seen.value.forEach { o.put(it.key, it.value) }
+        sp?.edit()?.putString("seen", o.toString())?.apply()
     }
 
     // ---------- Equipos (deportes) ----------
@@ -148,6 +180,8 @@ object Library {
         val m = _progress.value.toMutableMap()
         if (finished) {
             if (m.remove(item.key) != null) dropProgress(item.key)
+            if (item.kind == "movie") markSeen(item.key)
+            if (item.kind == "episode" && item.last) markSeen("series:${item.seriesId}")
             if (item.kind == "episode") {
                 if (item.id !in _watched.value) markWatched(item.id, true)
                 if (next != null && next.kind == "episode" && next.seriesId == item.seriesId && next.key !in m) {
@@ -284,6 +318,14 @@ object Library {
             "team", "nospoil" -> {
                 Teams.applyRemote(kind, key, data, deleted)
                 sp?.edit()?.putString("teams", Teams.dump())?.putString("nospoil", Teams.dumpNo())?.apply()
+            }
+            "fight" -> {
+                SavedFights.applyRemote(key, data, deleted)
+                sp?.edit()?.putString("fights", SavedFights.dump())?.apply()
+            }
+            "seen" -> {
+                _seen.value = if (deleted || data == null) _seen.value - key else _seen.value + (key to data.optLong("at"))
+                persistSeen()
             }
             "recentch" -> {
                 val a = data?.optJSONArray("ids") ?: return

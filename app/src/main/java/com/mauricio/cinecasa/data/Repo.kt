@@ -33,9 +33,10 @@ data class Catalog(
     val seriesCats: List<Category> = emptyList(),
     val liveCats: List<Category> = emptyList(),
 ) {
-    val movieById: Map<Int, Vod> by lazy { movies.associateBy { it.id } }
-    val showById: Map<Int, Show> by lazy { shows.associateBy { it.id } }
-    val channelById: Map<Int, Channel> by lazy { channels.associateBy { it.id } }
+    // Con un título en dos categorías, gana la copia visible para este perfil
+    val movieById: Map<Int, Vod> by lazy { movies.associateBy { it.id } + visMovies.associateBy { it.id } }
+    val showById: Map<Int, Show> by lazy { shows.associateBy { it.id } + visShows.associateBy { it.id } }
+    val channelById: Map<Int, Channel> by lazy { channels.associateBy { it.id } + visChannels.associateBy { it.id } }
     val vodCatName: Map<String, String> by lazy { vodCats.associate { it.id to it.name } }
     val seriesCatName: Map<String, String> by lazy { seriesCats.associate { it.id to it.name } }
     val liveCatName: Map<String, String> by lazy { liveCats.associate { it.id to it.name } }
@@ -61,9 +62,26 @@ data class Catalog(
         return Prefs.showAdult || id !in adultIds
     }
 
-    val visMovies: List<Vod> by lazy { movies.filter { visibleCat(it.cat) } }
-    val visShows: List<Show> by lazy { shows.filter { visibleCat(it.cat) } }
-    val visChannels: List<Channel> by lazy { channels.filter { visibleCat(it.cat) } }
+    /** Si una copia está en una categoría que este perfil no ve (adultos), no se muestra ninguna. */
+    private fun <T> allowed(all: List<T>, id: (T) -> Int, cat: (T) -> String): List<T> {
+        val hidden = all.filter { cat(it) in adultIds && !visibleCat(cat(it)) }.map(id).toSet()
+        return all.filter { visibleCat(cat(it)) && id(it) !in hidden }
+    }
+    // Todas las copias (para cada categoría) y, sin repetidos, para «Todo», Buscar y favoritos
+    private val movieCopies: List<Vod> by lazy { allowed(movies, { it.id }, { it.cat }) }
+    private val showCopies: List<Show> by lazy { allowed(shows, { it.id }, { it.cat }) }
+    private val channelCopies: List<Channel> by lazy { allowed(channels, { it.id }, { it.cat }) }
+    val visMovies: List<Vod> by lazy { movieCopies.distinctBy { it.id } }
+    val visShows: List<Show> by lazy { showCopies.distinctBy { it.id } }
+    val visChannels: List<Channel> by lazy { channelCopies.distinctBy { it.id } }
+    val moviesByCat: Map<String, List<Vod>> by lazy { movieCopies.groupBy { it.cat } }
+    val showsByCat: Map<String, List<Show>> by lazy { showCopies.groupBy { it.cat } }
+    private val channelsByCat: Map<String, List<Channel>> by lazy { channelCopies.groupBy { it.cat } }
+    val channelCounts: Map<String, Int> by lazy { channelsByCat.mapValues { it.value.size } }
+    fun channelsIn(cat: String): List<Channel> = channelsByCat[cat].orEmpty()
+    /** Canales de varias categorías (deportes), cada uno una vez. */
+    fun channelsIn(cats: Set<String>): List<Channel> = channelCopies.filter { it.cat in cats }.distinctBy { it.id }
+    fun channelsOutside(cats: Set<String>): List<Channel> = channelCopies.filter { it.cat !in cats }.distinctBy { it.id }
     val visVodCats: List<Category> by lazy { vodCats.filter { visibleCat(it.id) } }
     val visSeriesCats: List<Category> by lazy { seriesCats.filter { visibleCat(it.id) } }
     val visLiveCats: List<Category> by lazy { liveCats.filter { visibleCat(it.id) } }
@@ -95,6 +113,11 @@ data class Catalog(
             val cn = sm[v.cat].orEmpty()
             v.lang = LangDetect.lang(v.name, cn); v.quality = LangDetect.quality(v.name, cn)
         }
+        // Las copias de un mismo título comparten el idioma que alguna de sus categorías sí diga
+        val ml = movies.filter { it.lang != Lang.NONE }.associate { it.id to it.lang }
+        for (v in movies) if (v.lang == Lang.NONE) v.lang = ml[v.id] ?: Lang.NONE
+        val sl = shows.filter { it.lang != Lang.NONE }.associate { it.id to it.lang }
+        for (v in shows) if (v.lang == Lang.NONE) v.lang = sl[v.id] ?: Lang.NONE
     }
 
     /** Clave de grupo: mismo título normalizado; si dos tienen años distintos (remakes), se separan. */
@@ -209,7 +232,7 @@ object Repo {
         refreshJob?.cancel() // era de otra cuenta o servidor
         refreshFor = acc
         refreshJob = scope.launch {
-            val hadCache = !_catalog.value.empty || readCache()?.let { publish(it, acc) } == true
+            val hadCache = !_catalog.value.empty || readCache()?.let { publish(honest(it, acc), acc) } == true
             if (hadCache) {
                 _state.value = LoadState.Ready
                 loadVodInfoCache()
@@ -243,6 +266,9 @@ object Repo {
         )
         return c to complete
     }
+
+    /** La demostración solo enseña títulos que de verdad reproducen lo que dicen. */
+    private fun honest(c: Catalog, acc: Account?) = if (acc?.server == Prefs.DEMO_SERVER) DemoCatalog.honest(c) else c
 
     private suspend fun <T> retrying(times: Int = 3, block: () -> T): T {
         var last: Exception? = null
@@ -281,11 +307,12 @@ object Repo {
             check()
             if (movies.isEmpty() && shows.isEmpty() && channels.isEmpty()) throw EmptyAnswer()
             val (c, complete) = merge(_catalog.value, Catalog(movies, shows, channels, vc, sc, lc))
-            if (!publish(c, acc)) return@withContext
+            val shown = honest(c, acc)
+            if (!publish(shown, acc)) return@withContext
             if (complete) Prefs.lastRefresh = System.currentTimeMillis()
             _state.value = LoadState.Ready
-            saveCache(c) { current(acc) }
-            c.warm()
+            saveCache(shown) { current(acc) }
+            shown.warm()
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Throwable) {
@@ -396,9 +423,9 @@ object Repo {
     }
 
     private fun readCache(): Catalog? = try {
-        val movies = readList(File(dir, "movies.json")) { Xtream.vodFrom(it) }.distinctBy { it.id }
-        val shows = readList(File(dir, "shows.json")) { Xtream.showFrom(it) }.distinctBy { it.id }
-        val channels = readList(File(dir, "channels.json")) { Xtream.channelFrom(it) }.distinctBy { it.id }
+        val movies = readList(File(dir, "movies.json")) { Xtream.vodFrom(it) }.distinctBy { it.id to it.cat }
+        val shows = readList(File(dir, "shows.json")) { Xtream.showFrom(it) }.distinctBy { it.id to it.cat }
+        val channels = readList(File(dir, "channels.json")) { Xtream.channelFrom(it) }.distinctBy { it.id to it.cat }
         fun cats(n: String) = readList(File(dir, "$n.json")) { m -> m["category_id"]?.let { Category(it, m["category_name"].orEmpty()) } }.distinctBy { it.id }
         if (movies.isEmpty() && shows.isEmpty() && channels.isEmpty()) null
         else Catalog(movies, shows, channels, cats("vodcats"), cats("seriescats"), cats("livecats"))

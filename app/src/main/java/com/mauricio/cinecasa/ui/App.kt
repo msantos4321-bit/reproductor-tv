@@ -272,7 +272,7 @@ private fun Shell() {
                         is Route.Team -> key(top) { TeamScreen(top.lg, top.team) }
                         is Route.Game -> key(top) { GameScreen(top.ev) }
                         is Route.Table -> key(top) { TableScreen(top.lg) }
-                        Route.MyList -> MyListScreen()
+                        Route.MyList -> MySpaceScreen()
                         Route.Downloads -> DownloadsScreen()
                         Route.Settings -> SettingsScreen()
                         else -> {}
@@ -322,7 +322,7 @@ private val navItems = listOf(
     NavItem("Series", Icons.Filled.Tv, Route.Series()) { it is Route.Series },
     NavItem("TV en vivo", Icons.Filled.LiveTv, Route.Live) { it == Route.Live },
     NavItem("Deportes", Icons.Filled.EmojiEvents, Route.Sports) { it == Route.Sports || it == Route.SportsLive || it is Route.Team || it is Route.Game || it is Route.Table },
-    NavItem("Mi lista", Icons.Filled.Bookmarks, Route.MyList) { it == Route.MyList },
+    NavItem("Mi espacio", Icons.Filled.Bookmarks, Route.MyList) { it == Route.MyList },
     NavItem("Descargas", Icons.Filled.Download, Route.Downloads) { it == Route.Downloads },
     NavItem("Ajustes", Icons.Filled.Settings, Route.Settings) { it == Route.Settings },
 )
@@ -442,7 +442,7 @@ private fun PhoneShell(top: Route, canBack: Boolean) {
                 is Route.Team -> key(top) { TeamScreen(top.lg, top.team) }
                 is Route.Game -> key(top) { GameScreen(top.ev) }
                 is Route.Table -> key(top) { TableScreen(top.lg) }
-                Route.MyList -> MyListScreen()
+                Route.MyList -> MySpaceScreen()
                 Route.Downloads -> DownloadsScreen()
                 Route.Settings -> SettingsScreen()
                 Route.More -> MoreScreen()
@@ -494,7 +494,7 @@ private fun MoreScreen() {
             }
         }
         Group {
-            MoreRow(Icons.Filled.Bookmarks, "Mi lista") { nav.go(Route.MyList) }
+            MoreRow(Icons.Filled.Bookmarks, "Mi espacio") { nav.go(Route.MyList) }
             MoreRow(Icons.Filled.Movie, "Películas") { nav.go(Route.Movies()) }
             MoreRow(Icons.Filled.Tv, "Series") { nav.go(Route.Series()) }
             MoreRow(Icons.Filled.Download, "Descargas y grabaciones", last = true) { nav.go(Route.Downloads) }

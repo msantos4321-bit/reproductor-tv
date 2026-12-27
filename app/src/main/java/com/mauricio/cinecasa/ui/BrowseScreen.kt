@@ -84,7 +84,7 @@ fun BrowseScreen(isSeries: Boolean, initialCat: String?) {
         if (old != null && old.c === c && old.lang == lf.id && old.cat == cat && old.sort == sort) return@LaunchedEffect
         val r = withContext(Dispatchers.Default) {
             c.warm()
-            val n = if (old?.c === c) old.counts else if (isSeries) c.visShows.groupingBy { it.cat }.eachCount() else c.visMovies.groupingBy { it.cat }.eachCount()
+            val n = if (old?.c === c) old.counts else if (isSeries) c.showsByCat.mapValues { it.value.size } else c.moviesByCat.mapValues { it.value.size }
             BrowseList(c, lf.id, cat, sort, browseTiles(c, cat, sort, isSeries), n)
         }
         nav.state["browse_$kind"] = r
@@ -220,7 +220,7 @@ private class BrowseList(val c: com.mauricio.cinecasa.data.Catalog, val lang: St
 /** Títulos de una categoría, en orden y sin repetidos (pesado: fuera del hilo principal). */
 private fun browseTiles(c: com.mauricio.cinecasa.data.Catalog, cat: String, sort: String, isSeries: Boolean): List<Tile> =
     if (isSeries) {
-        val l = if (cat == ALL) c.visShows else c.visShows.filter { it.cat == cat }
+        val l = if (cat == ALL) c.visShows else c.showsByCat[cat].orEmpty()
         when (sort) {
             "az" -> l.sortedBy { it.title.lowercase() }
             "rating" -> l.sortedByDescending { if (it.rating > 10) it.rating / 10 else it.rating }
@@ -228,7 +228,7 @@ private fun browseTiles(c: com.mauricio.cinecasa.data.Catalog, cat: String, sort
             else -> l.sortedByDescending { it.lastMod }
         }.let { c.dedupeShows(it) }.map { Tile.S(it) }
     } else {
-        val l = if (cat == ALL) c.visMovies else c.visMovies.filter { it.cat == cat }
+        val l = if (cat == ALL) c.visMovies else c.moviesByCat[cat].orEmpty()
         when (sort) {
             "az" -> l.sortedBy { it.title.lowercase() }
             "rating" -> l.sortedByDescending { if (it.rating > 10) it.rating / 10 else it.rating }
@@ -258,52 +258,4 @@ private fun CatItem(name: String, count: Int, selected: Boolean, modifier: Modif
             Text(count.toString(), fontSize = 12.sp, color = LocalContentColor.current)
         }
     }
-}
-
-@Composable
-fun MyListScreen() {
-    val nav = LocalNav.current
-    val c by Repo.catalog.collectAsState()
-    val list by Library.myList.collectAsState()
-    val progress by Library.progress.collectAsState()
-    val mem = remember { nav.memory("mylist") }
-    val firstFr = remember { FocusRequester() }
-    val cw = remember(progress) { Library.continueWatching() }
-
-    if (list.isEmpty() && cw.isEmpty()) {
-        CenterMessage("Tu lista está vacía", "Entra a una película o serie y elige «Mi lista» para guardarla aquí.")
-        return
-    }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 28.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        item { Text("Mi lista", color = C.Hi, fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 28.dp)) }
-        if (cw.isNotEmpty()) item {
-            Column {
-                SectionTitle("Continuar viendo", Modifier.padding(start = 28.dp))
-                androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 28.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    items(cw, key = { it.key }) { p ->
-                        val t = Tile.P(p)
-                        TileCard(t, true, Modifier.rememberFocus(mem, t.key).then(if (p === cw.first()) Modifier.focusRequester(firstFr) else Modifier), c,
-                            onLongClick = { mem.removing(cw.map { Tile.P(it).key }, t.key, firstFr) { Library.clearProgress(p.key) } }, onClick = { openTile(t, nav, c) })
-                    }
-                }
-                Text("Mantén OK sobre una tarjeta para quitarla de «Continuar viendo».", color = C.Low, fontSize = 12.sp, modifier = Modifier.padding(start = 28.dp, top = 4.dp))
-            }
-        }
-        if (list.isNotEmpty()) item {
-            Column {
-                SectionTitle("Guardadas (${list.size})", Modifier.padding(start = 28.dp))
-                androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 28.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    items(list, key = { it.kind + it.id }) { s ->
-                        val t = Tile.L(s)
-                        PosterCard(s.title, s.image, { openTile(t, nav, c) },
-                            Modifier.rememberFocus(mem, t.key).then(if (cw.isEmpty() && s === list.first()) Modifier.focusRequester(firstFr) else Modifier),
-                            badge = if (s.kind == "series") "SERIE" else null,
-                            onLongClick = { mem.removing(list.map { Tile.L(it).key }, t.key, firstFr) { Library.toggleList(s.kind, s.id, s.title, s.image) } })
-                    }
-                }
-                Text("Mantén OK sobre un título para quitarlo de tu lista.", color = C.Low, fontSize = 12.sp, modifier = Modifier.padding(start = 28.dp, top = 4.dp))
-            }
-        }
-    }
-    RestoreFocus(mem, firstFr)
 }

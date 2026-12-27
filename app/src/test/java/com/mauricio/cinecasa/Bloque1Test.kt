@@ -147,8 +147,9 @@ class Bloque1Test {
         Prefs.setAccount(Account(p.url, "u", "p"))
         Repo.start(force = true)
         espera("bajar el catálogo") { Repo.state.value == LoadState.Ready && !Repo.catalog.value.empty && Prefs.lastRefresh > 0 }
-        assertEquals("sin repetidos", listOf(1, 2), Repo.catalog.value.movies.map { it.id })
-        assertEquals(1, Repo.catalog.value.channels.size)
+        assertEquals("sin repetidos en «Todo»", listOf(1, 2), Repo.catalog.value.visMovies.map { it.id })
+        assertEquals("y en cada categoría donde venga", 2, Repo.catalog.value.moviesByCat.getValue("1").size)
+        assertEquals(1, Repo.catalog.value.visChannels.size)
         assertEquals(1, Repo.catalog.value.vodCats.size)
         assertEquals("se recuerda cuántas pantallas permite", 1, Prefs.maxCons)
 
@@ -161,10 +162,10 @@ class Bloque1Test {
             Thread.sleep(300)
         }
         otraVez { 200 to """{"user_info":{"auth":0,"status":"Expired"}}""" }
-        assertEquals(2, Repo.catalog.value.movies.size)
+        assertEquals(2, Repo.catalog.value.visMovies.size)
         assertEquals("no se marca como actualizado", 0L, Prefs.lastRefresh)
         otraVez { a -> if (a.isEmpty()) 200 to ok else 200 to "[]" }
-        assertEquals(2, Repo.catalog.value.movies.size)
+        assertEquals(2, Repo.catalog.value.visMovies.size)
         assertEquals(0L, Prefs.lastRefresh)
     }
 

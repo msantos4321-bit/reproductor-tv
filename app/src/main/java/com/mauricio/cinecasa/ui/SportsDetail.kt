@@ -252,7 +252,7 @@ fun RecordEventDialog(ev: SpEvent, candidates: List<Channel>, c: Catalog, sports
     val end = (if (ev.live) maxOf(ev.start + ev.durationMs, System.currentTimeMillis() + 90 * 60_000) else ev.start + ev.durationMs) + extra * 60_000L
     val need = Recorder.estimate(end - start)
     val free = Recorder.freeBytes()
-    val pool = remember(c, sportsCats) { c.visChannels.filter { it.cat in sportsCats }.ifEmpty { c.visChannels }.take(400) }
+    val pool = remember(c, sportsCats) { c.channelsIn(sportsCats).ifEmpty { c.visChannels }.take(400) }
 
     Dialog(onDismissRequest = onDone, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(

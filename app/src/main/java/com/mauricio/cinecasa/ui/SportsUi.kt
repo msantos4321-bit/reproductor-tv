@@ -406,7 +406,7 @@ fun SportsScreen() {
 
     val favKeys = remember(teams) { teams.map { it.key }.toSet() }
     val leaguesPresent = remember(board.events) { Sports.leagues.filter { l -> board.events.any { it.lg == l.k } } }
-    val ppvChannels = remember(c, sportsCats) { c.visChannels.filter { it.cat in sportsCats && SportsCats.isPpv(c.liveCatName[it.cat].orEmpty()) } }
+    val ppvChannels = remember(c, sportsCats) { c.channelsIn(sportsCats.filter { SportsCats.isPpv(c.liveCatName[it].orEmpty()) }.toSet()) }
     val sportCatsList = remember(c, sportsCats) { c.visLiveCats.filter { it.id in sportsCats && !SportsCats.isPpv(it.name) } }
 
     val rows = remember(board.events, filter, favKeys, ppvChannels, sportCatsList) {
@@ -439,7 +439,7 @@ fun SportsScreen() {
             }
             if (filter == F_ALL || filter == F_CH || filter == F_LIVE) {
                 sportCatsList.forEach { cat ->
-                    val l = c.visChannels.filter { it.cat == cat.id }
+                    val l = c.channelsIn(cat.id)
                     if (l.isNotEmpty()) add(SRow("cat:${cat.id}", cat.name, channels = l.take(50)))
                 }
             }

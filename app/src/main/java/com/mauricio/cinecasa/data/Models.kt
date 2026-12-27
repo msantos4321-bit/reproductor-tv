@@ -138,4 +138,6 @@ data class PlayItem(
     val image: String,
     val season: Int = 0,
     val ep: Int = 0,
+    /** Es el último episodio de la serie: al terminarlo, la serie pasa a «Ya vistas». */
+    val last: Boolean = false,
 )

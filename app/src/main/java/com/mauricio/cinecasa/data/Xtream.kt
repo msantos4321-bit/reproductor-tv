@@ -185,10 +185,10 @@ class Xtream(private val acc: Account) {
         Category(id, m["category_name"].orEmpty().trim())
     }.distinctBy { it.id }
 
-    // Algunos paneles repiten el mismo título o canal en dos categorías: dos iguales en una lista cierran la app
-    fun vods(): List<Vod> = streamList(api("get_vod_streams")) { m -> vodFrom(m) }.distinctBy { it.id }
-    fun shows(): List<Show> = streamList(api("get_series")) { m -> showFrom(m) }.distinctBy { it.id }
-    fun channels(): List<Channel> = streamList(api("get_live_streams")) { m -> channelFrom(m) }.distinctBy { it.id }
+    // Algunos paneles ponen el mismo título o canal en dos categorías: se guarda en las dos (llave = id + categoría)
+    fun vods(): List<Vod> = streamList(api("get_vod_streams")) { m -> vodFrom(m) }.distinctBy { it.id to it.cat }
+    fun shows(): List<Show> = streamList(api("get_series")) { m -> showFrom(m) }.distinctBy { it.id to it.cat }
+    fun channels(): List<Channel> = streamList(api("get_live_streams")) { m -> channelFrom(m) }.distinctBy { it.id to it.cat }
 
     // ---------- Detalles ----------
     fun vodInfo(id: Int): VodInfo {

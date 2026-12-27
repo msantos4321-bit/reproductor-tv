@@ -88,6 +88,11 @@ import com.mauricio.cinecasa.data.Channel
 import com.mauricio.cinecasa.data.Library
 import com.mauricio.cinecasa.data.Net
 import com.mauricio.cinecasa.data.PlayItem
+import com.mauricio.cinecasa.data.PlayerPrefs
+import com.mauricio.cinecasa.data.SubPrefs
+import com.mauricio.cinecasa.data.canSkipIntro
+import com.mauricio.cinecasa.data.nextCountdown
+import com.mauricio.cinecasa.data.seekStep
 import com.mauricio.cinecasa.data.Prefs
 import com.mauricio.cinecasa.data.Repo
 import com.mauricio.cinecasa.data.TextUtil
@@ -219,6 +224,21 @@ fun PlayerScreen(items: List<PlayItem>, start: Int, startPos: Long) {
     var seekTick by remember { mutableIntStateOf(0) }
     var retries by remember { mutableIntStateOf(0) }
     var reconnecting by remember { mutableStateOf(false) }
+    var position by remember { mutableLongStateOf(0L) }
+    var duration by remember { mutableLongStateOf(0L) }
+    // Audio y subtítulos: lo recordado para esta serie (las películas comparten uno)
+    val series = items.getOrNull(start)?.seriesId ?: 0
+    var subs by remember { mutableStateOf(PlayerPrefs.load(ctx, series)) }
+    var tracksOpen by remember { mutableStateOf(false) }
+    var tracksTick by remember { mutableIntStateOf(0) }
+    var nextHidden by remember { mutableIntStateOf(-1) }
+    var introDone by remember { mutableIntStateOf(-1) }
+    var introPeek by remember { mutableStateOf(false) }
+    val nextFr = remember { FocusRequester() }
+    // Mientras está el aviso, el video no le quita el foco a sus botones
+    val cardShown = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
+
+    fun keepSubs(p: SubPrefs) { subs = p; PlayerPrefs.save(ctx, series, p) }
 
     fun save() {
         val it = items.getOrNull(player.currentMediaItemIndex) ?: return
@@ -234,6 +254,7 @@ fun PlayerScreen(items: List<PlayItem>, start: Int, startPos: Long) {
     DisposableEffect(Unit) {
         // Si está descargado, se reproduce del aparato (sin internet)
         val mediaItems = items.map { MediaItem.Builder().setUri(com.mauricio.cinecasa.data.Downloads.localUri(it.key) ?: it.url).setMediaId(it.key).build() }
+        applySubPrefs(player, subs)
         player.setMediaItems(mediaItems, start, startPos.coerceAtLeast(0))
         player.prepare()
         player.playWhenReady = true
@@ -245,7 +266,10 @@ fun PlayerScreen(items: List<PlayItem>, start: Int, startPos: Long) {
                 }
                 current = player.currentMediaItemIndex
                 error = null
+                // La pista elegida a mano era de ese video: en el siguiente manda el idioma recordado
+                player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().clearOverrides().build()
             }
+            override fun onTracksChanged(tracks: androidx.media3.common.Tracks) { tracksTick++ }
             override fun onPlayerError(e: PlaybackException) {
                 // Un corte de internet o del servidor: reintenta solo, en el mismo punto
                 if (retries < 4 && retryable(e)) { retries++; reconnecting = true }
@@ -270,16 +294,53 @@ fun PlayerScreen(items: List<PlayItem>, start: Int, startPos: Long) {
     // Guardar avance cada 10 s y calcular cuánto falta (para avisar del siguiente episodio)
     LaunchedEffect(Unit) {
         while (true) {
-            delay(1000)
+            delay(500)
             val d = player.duration
+            position = player.currentPosition
+            duration = if (d != MC.TIME_UNSET && d > 0) d else 0L
             remaining = if (d != MC.TIME_UNSET && d > 0) d - player.currentPosition else Long.MAX_VALUE
-            if ((System.currentTimeMillis() / 1000) % 10 == 0L && player.isPlaying) save()
+            if ((System.currentTimeMillis() / 500) % 20 == 0L && player.isPlaying) save()
         }
     }
 
+    val item = items.getOrNull(current)
+    val next = items.getOrNull(current + 1)
+    val countdown = if (error == null && nextHidden != current) nextCountdown(item?.kind.orEmpty(), next != null, remaining) else null
+    // En la tele solo aparece con los controles ocultos (se usa con ▲); al tacto, también con los controles
+    val showSkip = error == null && countdown == null && introDone != current && canSkipIntro(item?.kind.orEmpty(), position, duration) &&
+        (if (DeviceUi.realTv) !ctrlVisible && introPeek else ctrlVisible || introPeek)
+
+    fun skipIntro() { player.seekTo(player.currentPosition + 85_000L); introDone = current }
+    fun goNext() {
+        val done = items.getOrNull(player.currentMediaItemIndex) ?: return
+        Library.saveProgress(done, 1, 1, items.getOrNull(player.currentMediaItemIndex + 1))
+        player.seekToNextMediaItem()
+        player.play()
+    }
+    fun openTracks() { viewRef?.hideController(); tracksOpen = true }
+
+    // El botón de saltar se asoma unos segundos cada vez que se ocultan los controles
+    LaunchedEffect(current, ctrlVisible) {
+        if (!ctrlVisible) { introPeek = true; delay(10_000); introPeek = false } else introPeek = false
+    }
+    // El aviso del siguiente episodio toma el foco; al irse, lo regresa al video
+    LaunchedEffect(countdown != null) {
+        cardShown.set(countdown != null)
+        if (countdown != null) {
+            viewRef?.hideController()
+            delay(150)
+            runCatching { nextFr.requestFocus() }
+        } else viewRef?.requestFocus()
+    }
+    LaunchedEffect(tracksOpen) { if (!tracksOpen) { delay(150); viewRef?.requestFocus() } }
+
     BackHandler {
         val v = viewRef
-        if (v != null && ctrlVisible && error == null) v.hideController() else nav.back()
+        when {
+            countdown != null -> nextHidden = current
+            v != null && ctrlVisible && error == null -> v.hideController()
+            else -> nav.back()
+        }
     }
 
     LaunchedEffect(seekTick) { if (seekTick > 0) { delay(900); seekHint = "" } }
@@ -287,7 +348,6 @@ fun PlayerScreen(items: List<PlayItem>, start: Int, startPos: Long) {
         if (reconnecting) { delay(1500L * retries); player.prepare(); player.play() }
     }
 
-    val item = items.getOrNull(current)
     Box(
         Modifier
             .fillMaxSize()
@@ -299,13 +359,27 @@ fun PlayerScreen(items: List<PlayItem>, start: Int, startPos: Long) {
                     if (ok && e.type == KeyEventType.KeyDown) retryNow()
                     return@onPreviewKeyEvent ok
                 }
-                // Con los controles ocultos: ◀ ▶ regresan/adelantan 10 s (como en Netflix)
+                if (e.type == KeyEventType.KeyDown && e.key == Key.Captions) { openTracks(); return@onPreviewKeyEvent true }
+                // Con el aviso de siguiente episodio, las flechas y OK son de sus botones
+                if (countdown != null && e.key != Key.MediaPlayPause && e.key != Key.MediaPlay && e.key != Key.MediaPause) return@onPreviewKeyEvent false
                 if (e.type != KeyEventType.KeyDown || ctrlVisible) return@onPreviewKeyEvent false
+                // Con los controles ocultos: ◀ ▶ regresan/adelantan; si se dejan presionadas, de 30 y 60 s
+                fun jump(sign: Int) {
+                    val step = seekStep(e.nativeKeyEvent.repeatCount)
+                    if (step == 0L) return
+                    val to = (player.currentPosition + sign * step).coerceAtLeast(0L)
+                    player.seekTo(if (player.duration > 0) to.coerceAtMost(player.duration) else to)
+                    seekHint = (if (sign > 0) "+" else "−") + "${step / 1000} s  ·  " + TextUtil.clock(to); seekTick++
+                }
                 when (e.key) {
-                    Key.DirectionLeft -> { player.seekBack(); seekHint = "−10 s  ·  " + TextUtil.clock(player.currentPosition); seekTick++; true }
-                    Key.DirectionRight -> { player.seekForward(); seekHint = "+10 s  ·  " + TextUtil.clock(player.currentPosition); seekTick++; true }
+                    Key.DirectionLeft -> { jump(-1); true }
+                    Key.DirectionRight -> { jump(1); true }
+                    Key.DirectionUp -> {
+                        if (showSkip) { if (e.nativeKeyEvent.repeatCount == 0) skipIntro() } else viewRef?.let { v -> v.requestFocus(); v.showController() }
+                        true
+                    }
                     // OK, arriba o abajo: vuelven a mostrar los controles (pausa, avance, barra)
-                    Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.DirectionUp, Key.DirectionDown, Key.Menu, Key.Info -> {
+                    Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.DirectionDown, Key.Menu, Key.Info -> {
                         viewRef?.let { v -> v.requestFocus(); v.showController() }; true
                     }
                     Key.MediaPlayPause, Key.MediaPlay, Key.MediaPause -> {
@@ -325,6 +399,10 @@ fun PlayerScreen(items: List<PlayItem>, start: Int, startPos: Long) {
                     controllerShowTimeoutMs = 4500
                     controllerAutoShow = true
                     setShowSubtitleButton(true)
+                    // El engrane y el botón de subtítulos abren el menú propio, en español y con tamaño de letra
+                    findViewById<View>(androidx.media3.ui.R.id.exo_subtitle)?.setOnClickListener { openTracks() }
+                    findViewById<View>(androidx.media3.ui.R.id.exo_settings)?.setOnClickListener { openTracks() }
+                    subtitleView?.setFractionalTextSize(subs.size.fraction)
                     setShowNextButton(items.size > 1)
                     setShowPreviousButton(items.size > 1)
                     setShowFastForwardButton(true)
@@ -334,7 +412,7 @@ fun PlayerScreen(items: List<PlayItem>, start: Int, startPos: Long) {
                     setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { vis ->
                         ctrlVisible = vis == View.VISIBLE
                         // Al ocultarse, el foco se quedaba en los botones invisibles y el control remoto ya no los volvía a mostrar
-                        if (vis != View.VISIBLE) post { requestFocus() }
+                        if (vis != View.VISIBLE && !cardShown.get()) post { requestFocus() }
                     })
                     isFocusable = true
                     isFocusableInTouchMode = true
@@ -342,6 +420,7 @@ fun PlayerScreen(items: List<PlayItem>, start: Int, startPos: Long) {
                     post { requestFocus(); showController() }
                 }
             },
+            update = { it.subtitleView?.setFractionalTextSize(subs.size.fraction) },
             modifier = Modifier.fillMaxSize(),
         )
         // Título arriba cuando se ven los controles
@@ -366,16 +445,33 @@ fun PlayerScreen(items: List<PlayItem>, start: Int, startPos: Long) {
             Text(seekHint, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.align(Alignment.Center).background(Color(0xAA000000), RoundedCornerShape(10.dp)).padding(horizontal = 20.dp, vertical = 10.dp))
         }
-        // Aviso de siguiente episodio
-        val next = items.getOrNull(current + 1)
-        if (next != null && item?.kind == "episode" && remaining in 1L..30_000L) {
-            Box(Modifier.align(Alignment.BottomEnd).padding(end = 40.dp, bottom = 110.dp).background(Color(0xE6101010), RoundedCornerShape(10.dp)).padding(horizontal = 18.dp, vertical = 12.dp)) {
-                Column {
-                    Text("Siguiente en ${remaining / 1000} s", color = C.Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    Text(next.subtitle, color = Color.White, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(300.dp))
-                    Text("Usa ⏭ para pasar ya", color = PLow, fontSize = 12.sp)
-                }
-            }
+        // Aviso de siguiente episodio (últimos 10 s)
+        if (countdown != null && next != null) NextEpisodeCard(
+            next.subtitle, countdown, onNext = { goNext() }, onHide = { nextHidden = current },
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = if (DeviceUi.isTv) 40.dp else 24.dp, bottom = 40.dp), focus = nextFr,
+        )
+        if (showSkip) {
+            val m = Modifier.align(Alignment.BottomEnd).padding(end = 40.dp, bottom = 110.dp)
+            if (DeviceUi.realTv) Text("▲  Saltar 85 s", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                modifier = m.background(Color(0xB3000000), RoundedCornerShape(8.dp)).padding(horizontal = 14.dp, vertical = 8.dp))
+            else ActionButton("Saltar 85 s", { skipIntro() }, m)
+        }
+        if (tracksOpen) {
+            val audio = remember(tracksTick) { trackOptions(player, MC.TRACK_TYPE_AUDIO) }
+            val text = remember(tracksTick) { trackOptions(player, MC.TRACK_TYPE_TEXT) }
+            var speed by remember { mutableStateOf(player.playbackParameters.speed) }
+            TracksDialog(
+                audio, text, textOff = subs.text == "off", size = subs.size, speed = speed,
+                onAudio = { chooseTrack(player, MC.TRACK_TYPE_AUDIO, it); keepSubs(subs.copy(audio = it.lang)); tracksTick++ },
+                onText = {
+                    if (it == null) { subtitlesOff(player); keepSubs(subs.copy(text = "off")) }
+                    else { chooseTrack(player, MC.TRACK_TYPE_TEXT, it); keepSubs(subs.copy(text = it.lang)) }
+                    tracksTick++
+                },
+                onSize = { keepSubs(subs.copy(size = it)) },
+                onSpeed = { speed = it; player.setPlaybackSpeed(it) },
+                onClose = { tracksOpen = false },
+            )
         }
         error?.let { msg ->
             Box(Modifier.align(Alignment.Center).background(Color(0xE6101010), RoundedCornerShape(12.dp)).padding(24.dp)) {
@@ -437,7 +533,7 @@ fun LivePlayerScreen(channels: List<Channel>, startIndex: Int) {
             delay(1600)
             val n = digits.toIntOrNull()
             val target = channels.indexOfFirst { it.num == n }.takeIf { it >= 0 }
-                ?: c.visChannels.indexOfFirst { it.num == n }.takeIf { it >= 0 }?.let { gi -> channels.indexOf(c.visChannels[gi]).takeIf { it >= 0 } }
+                ?: c.visChannels.indexOfFirst { it.num == n }.takeIf { it >= 0 }?.let { gi -> channels.indexOfFirst { it.id == c.visChannels[gi].id }.takeIf { it >= 0 } }
             if (target != null) index = target
             digits = ""
         }

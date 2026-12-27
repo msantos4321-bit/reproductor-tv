@@ -412,7 +412,7 @@ object Sports {
     suspend fun scanEpg(ev: SpEvent, c: Catalog, sportsCats: Set<String>): List<Channel> = withContext(Dispatchers.IO) {
         epgHits[ev.key]?.let { ids -> return@withContext ids.mapNotNull { c.channelById[it] } }
         val hw = words(ev.h); val aw = words(ev.a)
-        val pool = c.visChannels.filter { it.cat in sportsCats && it.epgId.isNotBlank() }.take(120)
+        val pool = c.channelsIn(sportsCats).filter { it.epgId.isNotBlank() }.take(120)
         val gate = Semaphore(6)
         val hits = pool.map { ch ->
             async {

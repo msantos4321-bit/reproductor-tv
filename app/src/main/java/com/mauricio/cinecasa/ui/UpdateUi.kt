@@ -101,7 +101,7 @@ fun UpdateDialog(onClose: () -> Unit) {
                     Text("Hay una versión nueva: ${s.r.name}. Tienes la ${BuildConfig.VERSION_NAME}.", color = C.Mid, fontSize = 15.sp)
                     if (s.r.beta) Text("Versión de prueba: solo la reciben tus aparatos. Cuando la apruebes, se publica para todos.", color = C.Warn, fontSize = 13.sp)
                     if (s.r.notes.isNotBlank()) Text(s.r.notes, color = C.Low, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 6)
-                    Text("Se descarga e instala en menos de un minuto. Tu cuenta, tu lista y lo que ibas viendo se conservan.", color = C.Low, fontSize = 13.sp)
+                    Text("Se descarga e instala en menos de un minuto. Tu cuenta, Mi espacio y lo que ibas viendo se conservan.", color = C.Low, fontSize = 13.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         ActionButton("Actualizar ahora", {
                             uiScope.launch { Updater.download(ctx, s.r)?.let { startInstall(it) } }

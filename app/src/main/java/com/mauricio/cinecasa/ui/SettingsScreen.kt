@@ -105,7 +105,7 @@ fun SettingsScreen() {
                 infoFailed -> Line("Estado", "No se pudo consultar ahora")
                 else -> Line("Estado", "Consultando…")
             }
-            Line("Catálogo", "${"%,d".format(c.movies.size)} películas · ${"%,d".format(c.shows.size)} series · ${"%,d".format(c.channels.size)} canales")
+            Line("Catálogo", "${"%,d".format(c.movies.distinctBy { it.id }.size)} películas · ${"%,d".format(c.shows.distinctBy { it.id }.size)} series · ${"%,d".format(c.channels.distinctBy { it.id }.size)} canales")
             if (Prefs.lastRefresh > 0) Line("Actualizado", SimpleDateFormat("d MMM, HH:mm", Locale("es", "MX")).format(Date(Prefs.lastRefresh)))
             Wrap(Modifier.padding(top = 8.dp), 12.dp) {
                 ActionButton("Actualizar catálogo", { Repo.start(force = true) }, Modifier.focusRequester(firstFr), icon = Icons.Filled.Refresh)
@@ -280,7 +280,7 @@ fun SettingsScreen() {
     if (confirmLogout) {
         ConfirmDialog(
             title = "¿Cambiar de cuenta?",
-            message = "Se borrarán el servidor, usuario y contraseña de esta tele. Tu lista y lo que ibas viendo se conservan.",
+            message = "Se borrarán el servidor, usuario y contraseña de esta tele. Mi espacio y lo que ibas viendo se conservan.",
             confirm = "Sí, cambiar",
             onConfirm = { confirmLogout = false; Repo.logout() },
             onDismiss = { confirmLogout = false },
