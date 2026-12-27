@@ -264,9 +264,12 @@ function plBoxeador(w as object, nombre as string) as dynamic
     g = plNum(z, "wins")
     total = plNum(z, "total")
     if g = invalid or total = invalid or total = 0 then return invalid
-    pe = plNum(z, "losses") : if pe = invalid then pe = 0
-    em = plNum(z, "draws") : if em = invalid then em = 0
-    nc = plNum(z, "no[ _]contests?") : if nc = invalid then nc = plNum(z, "nc")
+    pe = plNum(z, "losses")
+    if pe = invalid then pe = 0
+    em = plNum(z, "draws")
+    if em = invalid then em = 0
+    nc = plNum(z, "no[ _]contests?")
+    if nc = invalid then nc = plNum(z, "nc")
     if nc = invalid then nc = 0
     ' si las cuentas no cuadran, mejor nada
     if g + pe + em + nc <> total then return invalid
@@ -294,7 +297,8 @@ function plBoxeador(w as object, nombre as string) as dynamic
     end if
     r = Str(g).Trim() + "-" + Str(pe).Trim()
     if em > 0 then r = r + "-" + Str(em).Trim()
-    ko = plNum(z, "KO") : if ko = invalid then ko = 0
+    ko = plNum(z, "KO")
+    if ko = invalid then ko = 0
     stance = ""
     if CreateObject("roRegex", "southpaw", "i").IsMatch(zurdo) then
         stance = "Zurdo"
@@ -308,7 +312,9 @@ end function
 function plBoxPeleador(x as string, fichas as object) as object
     w = fichas[x]
     if w = invalid then return { "id": "", "name": x, "short": x, "rec": "", "ko": invalid, "stance": "", "country": "", "flag": "", "photo": "", "win": false }
-    return { "id": "", "name": w.name, "short": x, "rec": w.rec, "ko": w.ko, "stance": w.stance, "country": w.country, "flag": "", "photo": w.photo, "win": false }
+    out = { "id": "", "name": w.name, "short": x, "rec": w.rec, "ko": w.ko, "stance": w.stance, "country": w.country, "flag": "", "photo": w.photo, "win": false }
+    if spS(w.weight) <> "" then out["wt"] = w.weight
+    return out
 end function
 
 function plBox(e as object, fichas as object) as object

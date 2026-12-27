@@ -107,3 +107,18 @@ ic.putalpha(ic.getchannel("A").point(lambda v: v * 28 // 100))
 p.alpha_composite(ic, ((232 - 88) // 2, (348 - 88) // 2))
 p.save(f"{OUT}/poster.png")
 print("imágenes listas")
+
+# pantalla de arranque 2.0 (grafito, mismo color que splash_color)
+def _splash():
+    import os
+    from PIL import Image, ImageDraw, ImageFont
+    raiz = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+    im = Image.new("RGB", (1920, 1080), (28, 28, 30))
+    d = ImageDraw.Draw(im)
+    f = ImageFont.truetype(os.path.expanduser("/home/claude/rokusim/node_modules/brs-node/bin/common/Fonts/Metropolis-SemiBold.ttf"), 96) if os.path.exists("/home/claude/rokusim/node_modules/brs-node/bin/common/Fonts/Metropolis-SemiBold.ttf") else ImageFont.truetype("DejaVuSans-Bold.ttf", 96)
+    d.text((960, 520), "CineCasa", font=f, fill=(245, 245, 247), anchor="mm")
+    d.rounded_rectangle((900, 604, 1020, 612), 4, fill=(76, 155, 255))
+    im.save(os.path.join(raiz, "images", "splash_fhd.png"))
+
+
+_splash()

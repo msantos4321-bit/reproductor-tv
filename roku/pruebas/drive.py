@@ -32,6 +32,8 @@ for st in steps:
                 k, n = k.split("*"); n = int(n)
             for _ in range(n):
                 os.write(fd, KEYS[k]); pump(0.6)
+    elif cmd == "modo":
+        open("/tmp/mockmode", "w").write(arg)
     elif cmd == "w":
         pump(float(arg))
     elif cmd == "s":

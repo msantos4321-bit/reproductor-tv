@@ -29,7 +29,7 @@ function str2(v as dynamic) as string
     if v = invalid then return ""
     t = type(v)
     if t = "roString" or t = "String" then return v
-    if t = "roInt" or t = "Integer" or t = "roFloat" or t = "Float" or t = "Double" or t = "roDouble" or t = "LongInteger" or t = "roLongInteger" then return Str(v).Trim()
+    if t = "roInteger" or t = "roInt" or t = "Integer" or t = "roFloat" or t = "Float" or t = "Double" or t = "roDouble" or t = "LongInteger" or t = "roLongInteger" then return Str(v).Trim()
     return ""
 end function
 
@@ -57,9 +57,16 @@ sub searchMain()
     m.top.status = "loading"
     b = m.top.base
     m.idx = {}
-    m.idx.movie = index(getJson(b + "&action=get_vod_streams"), "movie")
-    m.idx.series = index(getJson(b + "&action=get_series"), "series")
-    m.idx.live = index(getJson(b + "&action=get_live_streams"), "live")
+    mv = getJson(b + "&action=get_vod_streams")
+    sr = getJson(b + "&action=get_series")
+    lv = getJson(b + "&action=get_live_streams")
+    m.idx.movie = index(mv, "movie")
+    m.idx.series = index(sr, "series")
+    m.idx.live = index(lv, "live")
+    if type(mv) <> "roArray" and type(sr) <> "roArray" and type(lv) <> "roArray" then
+        m.top.status = "error"
+        return
+    end if
     m.top.status = "ready"
     if m.top.query <> "" then doSearch(m.top.query)
     while true

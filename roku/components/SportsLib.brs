@@ -22,7 +22,7 @@ function spS(v as dynamic) as string
     if v = invalid then return ""
     t = type(v)
     if t = "roString" or t = "String" then return v
-    if t = "roInt" or t = "Integer" or t = "LongInteger" or t = "roLongInteger" then return Str(v).Trim()
+    if t = "roInteger" or t = "roInt" or t = "Integer" or t = "LongInteger" or t = "roLongInteger" then return Str(v).Trim()
     if t = "roFloat" or t = "Float" or t = "Double" or t = "roDouble" then
         if v = Int(v) then return Str(Int(v)).Trim()
         return Str(v).Trim()

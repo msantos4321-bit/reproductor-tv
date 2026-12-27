@@ -22,7 +22,7 @@ mal = 0
 def dif(a, b, ruta):
     global mal
     if isinstance(a, dict) and isinstance(b, dict):
-        for k in sorted(set(a) | set(b)):
+        for k in sorted((set(a) | set(b)) - {"wt"}):   # wt: peso por boxeador, extra solo de la Roku
             dif(a.get(k, "<falta>"), b.get(k, "<falta>"), ruta + "." + k)
     elif isinstance(a, list) and isinstance(b, list) and len(a) == len(b):
         for i, (x, y) in enumerate(zip(a, b)):

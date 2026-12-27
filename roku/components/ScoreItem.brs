@@ -53,7 +53,7 @@ sub draw()
     live = fb(c, "live")
     m.liveBar.visible = live
     m.topL.text = fs(c, "top")
-    if live then m.topL.color = "0xFF453AFF" else m.topL.color = "0x8E97ADFF"
+    if live then m.topL.color = "0xFF453AFF" else m.topL.color = "0xAEAEB2FF"
     m.star.visible = fb(c, "mine")
     m.foot.text = fs(c, "foot")
     if k = "ev" then
@@ -89,13 +89,13 @@ sub team(lg as object, n as object, s as object, uri as string, ab as string, co
     n.text = name
     s.text = score
     if lost then
-        n.color = "0x8E97ADFF" : s.color = "0x8E97ADFF"
+        n.color = "0xAEAEB2FF" : s.color = "0xAEAEB2FF"
     else
-        n.color = "0xE6EAF2FF" : s.color = "0xFFFFFFFF"
+        n.color = "0xF5F5F7FF" : s.color = "0xFFFFFFFF"
     end if
 end sub
 
 sub onFocus()
     f = m.top.focusPercent
-    if f > 0.5 then m.bg.color = "0x262B3AFF" else m.bg.color = "0x171A24FF"
+    if f > 0.5 then m.bg.color = "0x3A3A3CFF" else m.bg.color = "0x2C2C2EFF"
 end sub

@@ -65,16 +65,26 @@ sub nom(x as object, px as integer, w as integer, al as string)
     n = tLabel(m.body, px, 30, w, 32, col, x.name, true)
     n.horizAlign = al
     s = x.rec
-    if x.country <> "" then
+    if s <> "" and x.ko <> invalid then s = s + " (" + Str(x.ko).Trim() + " KO)"
+    if x.stance <> invalid and x.stance <> "" then
         if s <> "" then s = s + " · "
-        s = s + x.country
+        s = s + x.stance
     end if
-    r = tLabel(m.body, px, 74, w, 24, T.txt2, s)
+    r = tLabel(m.body, px, 70, w, 24, T.txt2, s)
     r.horizAlign = al
-    if x.win then
-        g = tLabel(m.body, px, 106, w, 24, T.verde, "Ganó", true)
-        g.horizAlign = al
+    s3 = ""
+    if x.country <> "" then s3 = x.country
+    if x.wt <> invalid and m.top.itemContent.bout.weight = "" then
+        if s3 <> "" then s3 = s3 + " · "
+        s3 = s3 + x.wt
     end if
+    if x.win then
+        if s3 <> "" then s3 = " · " + s3
+        s3 = "Ganó" + s3
+    end if
+    g = tLabel(m.body, px, 102, w, 24, col, s3)
+    if not x.win then g.color = T.txt2
+    g.horizAlign = al
 end sub
 
 sub onFocus()

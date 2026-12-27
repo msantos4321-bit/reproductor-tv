@@ -200,14 +200,14 @@ sub drawStat(w as integer)
     m.barH.width = hw
     m.barH.translation = [cx + 4, 48]
     b = fs("better")
-    grey = "0x5C6478FF"
-    blue = "0x3D9BFFFF"
+    grey = "0xAEAEB2FF"
+    blue = "0x4C9BFFFF"
     if b = "a" then
         m.barA.color = blue : m.barH.color = grey
-        m.av.color = "0xFFFFFFFF" : m.hv.color = "0x8E97ADFF"
+        m.av.color = "0xFFFFFFFF" : m.hv.color = "0xAEAEB2FF"
     else if b = "h" then
         m.barA.color = grey : m.barH.color = blue
-        m.av.color = "0x8E97ADFF" : m.hv.color = "0xFFFFFFFF"
+        m.av.color = "0xAEAEB2FF" : m.hv.color = "0xFFFFFFFF"
     else
         m.barA.color = grey : m.barH.color = grey
         m.av.color = "0xFFFFFFFF" : m.hv.color = "0xFFFFFFFF"
@@ -239,11 +239,11 @@ sub drawCols(w as integer)
             l.width = cw
             l.translation = [x0 + i * cw, 0]
             if head then
-                l.font = m.fontSB : l.color = "0x8E97ADFF"
+                l.font = m.fontSB : l.color = "0xAEAEB2FF"
             else if i = n - 1 and fb("lastBold") then
                 l.font = m.fontB : l.color = "0xFFFFFFFF"
             else
-                l.font = m.fontS : l.color = "0xE6EAF2FF"
+                l.font = m.fontS : l.color = "0xF5F5F7FF"
             end if
         else
             l.visible = false
@@ -275,7 +275,7 @@ sub drawCols(w as integer)
     m.t1.width = x0 - x - 10
     if head then
         m.t1.font = m.fontSB
-        m.t1.color = "0x8E97ADFF"
+        m.t1.color = "0xAEAEB2FF"
     else if fb("hl") then
         m.t1.font = m.fontB
     end if
@@ -304,7 +304,7 @@ sub drawChart(w as integer)
     end while
     if m.midLine = invalid then
         m.midLine = CreateObject("roSGNode", "Rectangle")
-        m.midLine.color = "0x5C6478FF"
+        m.midLine.color = "0xAEAEB2FF"
         m.midLine.height = 2
         m.gChart.appendChild(m.midLine)
     end if
@@ -332,7 +332,7 @@ sub drawChart(w as integer)
             r.height = hgt
             if d >= 0 then
                 r.translation = [left0 + i * bw, 33 - hgt]
-                r.color = "0x3D9BFFFF"
+                r.color = "0x4C9BFFFF"
             else
                 r.translation = [left0 + i * bw, 35]
                 r.color = "0xFF9F0AFF"
@@ -343,7 +343,7 @@ sub drawChart(w as integer)
     end for
     m.t1.visible = true
     m.t1.font = m.fontS
-    m.t1.color = "0x3D9BFFFF"
+    m.t1.color = "0x4C9BFFFF"
     m.t1.text = fs("t1")
     m.t1.translation = [16, 2]
     m.t1.width = left0 - 30
@@ -359,26 +359,26 @@ sub paint()
     f = m.focused
     if rt = "btn" then
         if f then
-            m.bg.color = "0xE6EAF2FF"
-            m.t1.color = "0x0B0C12FF"
-            m.t3.color = "0x0B0C12FF"
-            m.pre.color = "0x3A4256FF"
+            m.bg.color = "0xF5F5F7FF"
+            m.t1.color = "0x1C1C1EFF"
+            m.t3.color = "0x1C1C1EFF"
+            m.pre.color = "0x3A3A3CFF"
         else
-            m.bg.color = "0x1F2433FF"
+            m.bg.color = "0x2C2C2EFF"
             m.t1.color = "0xFFFFFFFF"
-            m.t3.color = "0xB9C2D6FF"
-            m.pre.color = "0x8E97ADFF"
+            m.t3.color = "0xAEAEB2FF"
+            m.pre.color = "0xAEAEB2FF"
         end if
         return
     end if
     if rt = "h" then
         m.bg.color = "0x00000000"
-        if f then m.bg.color = "0x1A1E2AFF"
-        m.t1.color = "0x3D9BFFFF"
-        m.t3.color = "0x8E97ADFF"
+        if f then m.bg.color = "0x2C2C2EFF"
+        m.t1.color = "0x4C9BFFFF"
+        m.t3.color = "0xAEAEB2FF"
         return
     end if
-    if f then m.bg.color = "0x232838FF" else m.bg.color = "0x00000000"
+    if f then m.bg.color = "0x3A3A3CFF" else m.bg.color = "0x00000000"
     if rt = "chart" then return
     if rt = "cols" and fb("bold") then return
     if fb("hl") then
@@ -386,12 +386,12 @@ sub paint()
     else if fb("warn") then
         m.t1.color = "0xFF6961FF"
     else if fb("dim") then
-        m.t1.color = "0x8E97ADFF"
+        m.t1.color = "0xAEAEB2FF"
     else
-        m.t1.color = "0xE6EAF2FF"
+        m.t1.color = "0xF5F5F7FF"
     end if
-    m.t2.color = "0x8E97ADFF"
-    m.pre.color = "0x8E97ADFF"
+    m.t2.color = "0xAEAEB2FF"
+    m.pre.color = "0xAEAEB2FF"
     c3 = fs("c3")
     if c3 = "red" then
         m.t3.color = "0xFF6961FF"

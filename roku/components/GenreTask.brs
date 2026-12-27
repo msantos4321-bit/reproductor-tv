@@ -23,17 +23,17 @@ function getJson(url as string) as dynamic
     return ParseJson(msg.GetString())
 end function
 
-function s(v as dynamic) as string
+function gs(v as dynamic) as string
     if v = invalid then return ""
     t = type(v)
     if t = "roString" or t = "String" then return v
-    if t = "roInt" or t = "Integer" or t = "LongInteger" or t = "roLongInteger" then return Str(v).Trim()
+    if t = "roInteger" or t = "roInt" or t = "Integer" or t = "LongInteger" or t = "roLongInteger" then return Str(v).Trim()
     return ""
 end function
 
 function back(info as object) as string
     b = info.backdrop_path
-    if type(b) = "roArray" and b.Count() > 0 then return s(b[0])
+    if type(b) = "roArray" and b.Count() > 0 then return gs(b[0])
     return ""
 end function
 
@@ -50,20 +50,20 @@ sub genreMain()
                 d = getJson(m.top.base + "&action=get_series")
                 if type(d) = "roArray" then
                     for each x in d
-                        series[s(x.series_id)] = x
+                        series[gs(x.series_id)] = x
                     end for
                 end if
             end if
             x = series[it.id]
-            if x <> invalid then out[k] = { genre: generoNorm(s(x.genre)), plot: s(x.plot), back: back(x) }
+            if x <> invalid then out[k] = { genre: generoNorm(gs(x.genre)), plot: gs(x.plot), back: back(x) }
         else if it.kind = "movie" and movies < 80 then
             movies = movies + 1
             d = getJson(m.top.base + "&action=get_vod_info&vod_id=" + it.id)
             if type(d) = "roAssociativeArray" and type(d.info) = "roAssociativeArray" then
                 i = d.info
-                p = s(i.plot)
-                if p = "" then p = s(i.description)
-                out[k] = { genre: generoNorm(s(i.genre)), plot: p, back: back(i) }
+                p = gs(i.plot)
+                if p = "" then p = gs(i.description)
+                out[k] = { genre: generoNorm(gs(i.genre)), plot: p, back: back(i) }
             end if
         end if
     end for

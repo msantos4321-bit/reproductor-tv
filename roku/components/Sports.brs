@@ -194,6 +194,7 @@ sub spOnBoard(data as dynamic)
         k = m.ipCur.kind
         if k = "ev" or k = "quin" then ipRender(true)
     end if
+    if m.section = "espacio" and m.mode = "home" and m.pgSpace.visible then spaceBoard()
 end sub
 
 function spHas(e as object, key as string) as boolean
@@ -347,6 +348,8 @@ sub spOnChanOut()
     if o.op = "rows" then
         m.chanRows = o
         if m.pgSports.visible then spRender(true)
+    else if (o.op = "chans" or o.op = "scan") and Left(o.key, 3) = "pl:" then
+        peleasChans(o.key, o.list)
     else if o.op = "chans" or o.op = "scan" then
         m.evChans[o.key] = { list: o.list, scanned: (o.op = "scan"), scanning: false }
         if m.pgInfo.visible and m.ipCur <> invalid and m.ipCur.kind = "ev" and m.ipCur.key = o.key then ipRender(true)
@@ -355,12 +358,7 @@ end sub
 
 ' ---------------- pantalla de Deportes ----------------
 sub spOpen(focus as boolean)
-    m.section = 7
-    m.pgHome.visible = false
-    m.pgBrowse.visible = false
-    m.pgSearch.visible = false
-    m.pgDetail.visible = false
-    m.pgInfo.visible = false
+    hidePages()
     m.pgSports.visible = true
     spEnsureChan()
     if m.sp.loaded then spChanCmd({ op: "rows", events: m.sp.events })
@@ -816,7 +814,7 @@ end sub
 
 sub spHeroPlain(kicker as string, title as string, meta as string, hint as string)
     m.spKicker.text = UCase(kicker)
-    m.spKicker.color = "0x3D9BFFFF"
+    m.spKicker.color = "0x4C9BFFFF"
     m.spTitle.visible = true
     m.spTitle.text = title
     for each n in [m.spLgA, m.spNA, m.spSA, m.spLgH, m.spNH, m.spSH]
@@ -842,7 +840,7 @@ sub spHeroEvent(e as object)
         m.spKicker.color = "0xFF453AFF"
     else
         m.spKicker.text = UCase(k) + " · " + st
-        m.spKicker.color = "0x3D9BFFFF"
+        m.spKicker.color = "0x4C9BFFFF"
     end if
     spSetLogo(m.spLgA, e.a)
     spSetLogo(m.spLgH, e.h)
@@ -857,8 +855,8 @@ sub spHeroEvent(e as object)
     end if
     loserA = (e.h.win = true and not hide)
     loserH = (e.a.win = true and not hide)
-    if loserA then m.spSA.color = "0x8E97ADFF" else m.spSA.color = "0xFFFFFFFF"
-    if loserH then m.spSH.color = "0x8E97ADFF" else m.spSH.color = "0xFFFFFFFF"
+    if loserA then m.spSA.color = "0xAEAEB2FF" else m.spSA.color = "0xFFFFFFFF"
+    if loserH then m.spSH.color = "0xAEAEB2FF" else m.spSH.color = "0xFFFFFFFF"
     l1 = []
     if type(e.tv) = "roArray" and e.tv.Count() > 0 then
         tv = []
@@ -913,6 +911,7 @@ sub spPlayList(list as object, idx as integer)
     end for
     if arr.Count() = 0 then return
     m.live = { list: arr, idx: idx, fmt: 0, tries: 0 }
+    m.playFrom = focusedNode()
     playLiveNow()
 end sub
 
@@ -1398,7 +1397,7 @@ sub ipHeadPlain(kicker as string, title as string, subTxt as string, logoTeam as
     m.ipMatch.visible = false
     m.ipPlain.visible = true
     m.ipKicker.text = UCase(kicker)
-    m.ipKicker.color = "0x3D9BFFFF"
+    m.ipKicker.color = "0x4C9BFFFF"
     m.ipTitle.text = title
     m.ipSub.text = subTxt
     if logoTeam <> invalid then
@@ -1426,7 +1425,7 @@ sub ipHeadMatch(e as object, hide as boolean)
         m.ipKicker.color = "0xFF453AFF"
     else
         m.ipKicker.text = UCase(k)
-        m.ipKicker.color = "0x3D9BFFFF"
+        m.ipKicker.color = "0x4C9BFFFF"
     end if
     spSetLogo(m.ipLgA, e.a)
     spSetLogo(m.ipLgH, e.h)
@@ -1440,15 +1439,15 @@ sub ipHeadMatch(e as object, hide as boolean)
         m.ipSA.text = ""
         m.ipSH.text = ""
         if hide then m.ipMid.text = "Marcador oculto" else m.ipMid.text = spWhen(e.t) + chr(10) + spCountdown(e.t)
-        m.ipMid.color = "0xB9C2D6FF"
+        m.ipMid.color = "0xAEAEB2FF"
     else
         m.ipSA.text = spS(e.a.sc)
         m.ipSH.text = spS(e.h.sc)
         m.ipMid.text = spStatus(e)
-        if e.st = "in" then m.ipMid.color = "0xFF453AFF" else m.ipMid.color = "0xB9C2D6FF"
+        if e.st = "in" then m.ipMid.color = "0xFF453AFF" else m.ipMid.color = "0xAEAEB2FF"
     end if
-    if e.h.win = true and not hide then m.ipSA.color = "0x8E97ADFF" else m.ipSA.color = "0xFFFFFFFF"
-    if e.a.win = true and not hide then m.ipSH.color = "0x8E97ADFF" else m.ipSH.color = "0xFFFFFFFF"
+    if e.h.win = true and not hide then m.ipSA.color = "0xAEAEB2FF" else m.ipSA.color = "0xFFFFFFFF"
+    if e.a.win = true and not hide then m.ipSH.color = "0xAEAEB2FF" else m.ipSH.color = "0xFFFFFFFF"
     parts = []
     if type(e.tv) = "roArray" and e.tv.Count() > 0 then
         tv = []
