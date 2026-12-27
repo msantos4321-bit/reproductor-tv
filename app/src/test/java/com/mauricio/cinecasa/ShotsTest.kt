@@ -73,11 +73,19 @@ class ShotsTest {
 
     private val nav = Nav({}, {}, { _, _, _ -> }, { _, _ -> }, { FocusMemory() }, HashMap())
 
-    private fun idle(ms: Long) {
-        // Entre una prueba y otra Compose se queda con el reloj de la primera y no se entera de lo que llega
-        // de otros hilos: aquí se le avisa a mano (en un aparato lo hace solo)
-        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
-        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(ms))
+    /**
+     * La regla de Compose trae su propio reloj. Antes se armaba la pantalla a mano y, desde la segunda prueba,
+     * no llegaba a la pantalla nada de lo que se calcula en otro hilo (salía «Cargando» para siempre).
+     */
+    @get:Rule val rule = androidx.compose.ui.test.junit4.createAndroidComposeRule<androidx.activity.ComponentActivity>()
+
+    /** Pone la pantalla y le da tiempo para lo que llega de internet, de la memoria o de otro hilo. */
+    private fun show(rounds: Int, content: @Composable () -> Unit) {
+        rule.mainClock.autoAdvance = false
+        rule.setContent(content)
+        rule.mainClock.advanceTimeBy(1500)
+        repeat(rounds) { Thread.sleep(500); rule.mainClock.advanceTimeBy(400) }
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
     }
 
     /** Dibuja la vista en una imagen (sin esperar a que terminen las animaciones). */
@@ -88,16 +96,12 @@ class ShotsTest {
     }
 
     private fun shoot(name: String, compact: Boolean = false, w: Int = 960, h: Int = 540, waitRounds: Int = 4, content: @Composable () -> Unit) {
-        val act = org.robolectric.Robolectric.buildActivity(androidx.activity.ComponentActivity::class.java).setup().get()
-        act.setContent {
+        show(waitRounds) {
             CompositionLocalProvider(LocalNav provides nav, LocalCompact provides compact, LocalInspectionMode provides true) {
                 CineTheme { Box(Modifier.size(w.dp, h.dp).background(C.Bg)) { content() } }
             }
         }
-        idle(1500)
-        // Deja terminar lo que llega de internet o de la memoria (fichas de equipos)
-        repeat(waitRounds) { Thread.sleep(700); idle(400); idle(100) }
-        save(draw(act.window.decorView, w, h), name)
+        save(draw(rule.activity.window.decorView, w, h), name)
     }
 
     private fun save(b: Bitmap, name: String) {
@@ -160,14 +164,11 @@ class ShotsTest {
     @Test fun opcionesDelPartido() {
         val l = Muestra.events()
         val e = l.first { it.id == "401873081" }
-        val act = org.robolectric.Robolectric.buildActivity(androidx.activity.ComponentActivity::class.java).setup().get()
-        act.setContent {
+        show(4) {
             CompositionLocalProvider(LocalNav provides nav, LocalCompact provides false, LocalInspectionMode provides true) {
                 CineTheme { EventSheet(e, Muestra.catalog(), setOf("10", "11", "12")) {} }
             }
         }
-        idle(1500)
-        repeat(2) { Thread.sleep(400); idle(400) }; idle(100) // los canales se buscan fuera del hilo principal
         val d = org.robolectric.shadows.ShadowDialog.getLatestDialog() ?: return
         val v = d.window!!.decorView
         save(draw(v, v.width, v.height), "7_opciones_partido")
