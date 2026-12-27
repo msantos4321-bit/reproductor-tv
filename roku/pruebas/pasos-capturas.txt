@@ -1,0 +1,60 @@
+# Las 12 pantallas de entrega
+w 3
+s c01-perfiles
+k ok
+w 6
+s c02-inicio
+k left
+w 1
+s c03-menu
+k down ok
+w 6
+k right
+w 3
+s c04-vivo
+k back
+w 1
+k back
+w 1
+k down ok
+w 6
+s c05-guia
+k back
+w 1
+k down ok
+w 5
+s c06-peliculas
+k back
+w 1
+k down ok
+w 5
+k down ok
+w 6
+s c07-serie
+k back back back
+w 1
+k down ok
+w 6
+s c08-deportes
+k back back
+w 1
+k down ok
+w 9
+s c09-peleas
+k ok
+w 4
+s c10-cartelera
+k back
+w 1
+k back
+w 1
+k down ok
+w 7
+s c11-mi-espacio
+k back
+w 1
+k up*8 ok
+w 2
+k right right ok left left ok
+w 6
+s c12-buscar

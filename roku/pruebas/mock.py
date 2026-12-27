@@ -330,6 +330,9 @@ class H(BaseHTTPRequestHandler):
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
         LOG.write("GET " + self.path + "\n"); LOG.flush()
         m = modo()
+        if m == "sinred":
+            self.close_connection = True
+            return
         if u.path.startswith("/poster/"):
             n = u.path.split("/")[-1].replace(".png", "")
             return self.send(arte(232, 348, n, n), ctype="image/png")
