@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tarjeta de filas y rejillas: cartel 2:3, «Seguir viendo» 16:9, episodio, canal y ajuste -->
+<component name="CardItem" extends="Group">
+  <interface>
+    <field id="itemContent" type="node" onChange="onContent" />
+    <field id="focusPercent" type="float" onChange="onFocus" />
+    <field id="rowFocusPercent" type="float" value="-1" onChange="onFocus" />
+    <field id="rowHasFocus" type="boolean" onChange="onFocus" />
+    <field id="rowListHasFocus" type="boolean" onChange="onFocus" />
+    <field id="itemHasFocus" type="boolean" onChange="onFocus" />
+    <field id="gridHasFocus" type="boolean" onChange="onFocus" />
+    <field id="width" type="float" onChange="draw" />
+    <field id="height" type="float" onChange="draw" />
+  </interface>
+  <script type="text/brightscript" uri="Tema.brs" />
+  <script type="text/brightscript" uri="CardItem.brs" />
+</component>

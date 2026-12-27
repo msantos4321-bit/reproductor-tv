@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fila de chips que se recorre (categorías, temporadas, filtros, orden) -->
+<component name="ChipBar" extends="Group">
+  <interface>
+    <field id="items" type="stringarray" onChange="build" />
+    <field id="selected" type="integer" value="0" onChange="onSelected" />
+    <field id="maxW" type="float" value="1500" onChange="build" />
+    <field id="chosen" type="integer" alwaysNotify="true" />
+    <field id="index" type="integer" value="0" />
+    <field id="focusedChip" type="integer" alwaysNotify="true" />
+  </interface>
+  <script type="text/brightscript" uri="Tema.brs" />
+  <script type="text/brightscript" uri="ChipBar.brs" />
+</component>

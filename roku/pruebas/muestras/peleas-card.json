@@ -1,0 +1,465 @@
+{
+ "id": "600062421",
+ "org": "UFC",
+ "name": "UFC Fight Night: Rodriguez vs. Garcia",
+ "short": "Rodriguez vs. Garcia",
+ "date": "2027-01-17T01:00Z",
+ "first": "2027-01-16T22:00Z",
+ "st": "pre",
+ "venue": "American Airlines Center",
+ "city": "Dallas, TX",
+ "tv": [
+  "Paramount+"
+ ],
+ "poster": "",
+ "bouts": 14,
+ "main": {
+  "id": "401932014",
+  "date": "2027-01-17T01:00Z",
+  "weight": "Peso pluma",
+  "rounds": 5,
+  "st": "pre",
+  "a": {
+   "id": "3155420",
+   "name": "Yair Rodriguez",
+   "short": "Y. Rodriguez",
+   "rec": "21-5",
+   "country": "México",
+   "flag": "https://a.espncdn.com/i/teamlogos/countries/500/mex.png",
+   "photo": "https://a.espncdn.com/i/headshots/mma/players/full/3155420.png",
+   "win": false
+  },
+  "b": {
+   "id": "3023804",
+   "name": "Steve Garcia",
+   "short": "S. Garcia",
+   "rec": "19-6",
+   "country": "Estados Unidos",
+   "flag": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png",
+   "photo": "https://a.espncdn.com/i/headshots/mma/players/full/3023804.png",
+   "win": false
+  },
+  "live": null,
+  "result": null
+ },
+ "sections": [
+  {
+   "name": "Cartelera estelar",
+   "date": "2027-01-17T01:00Z",
+   "bouts": [
+    {
+     "id": "401932014",
+     "date": "2027-01-17T01:00Z",
+     "weight": "Peso pluma",
+     "rounds": 5,
+     "st": "pre",
+     "a": {
+      "id": "3155420",
+      "name": "Yair Rodriguez",
+      "short": "Y. Rodriguez",
+      "rec": "21-5",
+      "country": "México",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/mex.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/3155420.png",
+      "win": false
+     },
+     "b": {
+      "id": "3023804",
+      "name": "Steve Garcia",
+      "short": "S. Garcia",
+      "rec": "19-6",
+      "country": "Estados Unidos",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/3023804.png",
+      "win": false
+     },
+     "live": null,
+     "result": null
+    },
+    {
+     "id": "401934435",
+     "date": "2027-01-17T01:00Z",
+     "weight": "Peso wélter",
+     "rounds": 3,
+     "st": "pre",
+     "a": {
+      "id": "4426312",
+      "name": "Daniel Rodriguez",
+      "short": "D. Rodriguez",
+      "rec": "20-6",
+      "country": "Estados Unidos",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/4426312.png",
+      "win": false
+     },
+     "b": {
+      "id": "4274796",
+      "name": "Roberto Soldić",
+      "short": "R. Soldić",
+      "rec": "22-4",
+      "country": "Croatia",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/cro.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/4274796.png",
+      "win": false
+     },
+     "live": null,
+     "result": null
+    },
+    {
+     "id": "401934436",
+     "date": "2027-01-17T01:00Z",
+     "weight": "Peso wélter",
+     "rounds": 3,
+     "st": "pre",
+     "a": {
+      "id": "2959422",
+      "name": "Chidi Njokuani",
+      "short": "C. Njokuani",
+      "rec": "26-12",
+      "country": "Estados Unidos",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/2959422.png",
+      "win": false
+     },
+     "b": {
+      "id": "4038116",
+      "name": "Ignacio Bahamondes",
+      "short": "I. Bahamondes",
+      "rec": "18-7",
+      "country": "Chile",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/chi.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/4038116.png",
+      "win": false
+     },
+     "live": null,
+     "result": null
+    },
+    {
+     "id": "401936033",
+     "date": "2027-01-17T01:00Z",
+     "weight": "Peso wélter",
+     "rounds": 3,
+     "st": "pre",
+     "a": {
+      "id": "3111997",
+      "name": "Geoff Neal",
+      "short": "G. Neal",
+      "rec": "16-8",
+      "country": "Estados Unidos",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/3111997.png",
+      "win": false
+     },
+     "b": {
+      "id": "2984770",
+      "name": "Chris Curtis",
+      "short": "C. Curtis",
+      "rec": "32-13",
+      "country": "Estados Unidos",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/2984770.png",
+      "win": false
+     },
+     "live": null,
+     "result": null
+    },
+    {
+     "id": "401936037",
+     "date": "2027-01-17T01:00Z",
+     "weight": "Peso ligero",
+     "rounds": 3,
+     "st": "pre",
+     "a": {
+      "id": "3026133",
+      "name": "Diego Ferreira",
+      "short": "D. Ferreira",
+      "rec": "20-7",
+      "country": "Brasil",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/bra.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/3026133.png",
+      "win": false
+     },
+     "b": {
+      "id": "5157668",
+      "name": "MarQuel Mederos",
+      "short": "M. Mederos",
+      "rec": "12-1-1",
+      "country": "Estados Unidos",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/5157668.png",
+      "win": false
+     },
+     "live": null,
+     "result": null
+    },
+    {
+     "id": "401936038",
+     "date": "2027-01-17T01:00Z",
+     "weight": "Peso ligero",
+     "rounds": 3,
+     "st": "pre",
+     "a": {
+      "id": "5311034",
+      "name": "Magomed Zaynukov",
+      "short": "M. Zaynukov",
+      "rec": "9-0",
+      "country": "Rusia",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/rus.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/5311034.png",
+      "win": false
+     },
+     "b": {
+      "id": "5369736",
+      "name": "Piero Guaylupo",
+      "short": "P. Guaylupo",
+      "rec": "12-0",
+      "country": "Perú",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/per.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/5369736.png",
+      "win": false
+     },
+     "live": null,
+     "result": null
+    }
+   ]
+  },
+  {
+   "name": "Preliminares",
+   "date": "2027-01-16T22:00Z",
+   "bouts": [
+    {
+     "id": "401936040",
+     "date": "2027-01-16T22:00Z",
+     "weight": "Peso completo",
+     "rounds": 3,
+     "st": "pre",
+     "a": {
+      "id": "5239615",
+      "name": "Steven Asplund",
+      "short": "S. Asplund",
+      "rec": "8-2",
+      "country": "Estados Unidos",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/5239615.png",
+      "win": false
+     },
+     "b": {
+      "id": "4588192",
+      "name": "Gokhan Saricam",
+      "short": "G. Saricam",
+      "rec": "12-2",
+      "country": "Türkiye",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/tur.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/4588192.png",
+      "win": false
+     },
+     "live": null,
+     "result": null
+    },
+    {
+     "id": "401936035",
+     "date": "2027-01-16T22:00Z",
+     "weight": "Peso mediano",
+     "rounds": 3,
+     "st": "pre",
+     "a": {
+      "id": "4375574",
+      "name": "Gilbert Urbina",
+      "short": "G. Urbina",
+      "rec": "8-5",
+      "country": "Estados Unidos",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/4375574.png",
+      "win": false
+     },
+     "b": {
+      "id": "4686237",
+      "name": "Robert Valentin",
+      "short": "R. Valentin",
+      "rec": "13-6",
+      "country": "Switzerland",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/sui.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/4686237.png",
+      "win": false
+     },
+     "live": null,
+     "result": null
+    },
+    {
+     "id": "401936034",
+     "date": "2027-01-16T22:00Z",
+     "weight": "Peso completo",
+     "rounds": 3,
+     "st": "pre",
+     "a": {
+      "id": "3887606",
+      "name": "Ryan Spann",
+      "short": "R. Spann",
+      "rec": "24-12",
+      "country": "Estados Unidos",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/3887606.png",
+      "win": false
+     },
+     "b": {
+      "id": "5080572",
+      "name": "Louie Sutherland",
+      "short": "L. Sutherland",
+      "rec": "11-6",
+      "country": "Inglaterra",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/eng.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/5080572.png",
+      "win": false
+     },
+     "live": null,
+     "result": null
+    },
+    {
+     "id": "401936036",
+     "date": "2027-01-16T22:00Z",
+     "weight": "Peso mosca",
+     "rounds": 3,
+     "st": "pre",
+     "a": {
+      "id": "5099732",
+      "name": "Alden Coria",
+      "short": "A. Coria",
+      "rec": "13-4",
+      "country": "Estados Unidos",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/5099732.png",
+      "win": false
+     },
+     "b": {
+      "id": "5142304",
+      "name": "Michael Aljarouj",
+      "short": "M. Aljarouj",
+      "rec": "13-4",
+      "country": "Francia",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/fra.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/5142304.png",
+      "win": false
+     },
+     "live": null,
+     "result": null
+    },
+    {
+     "id": "401932035",
+     "date": "2027-01-16T22:00Z",
+     "weight": "Peso completo",
+     "rounds": 3,
+     "st": "pre",
+     "a": {
+      "id": "4245094",
+      "name": "Kennedy Nzechukwu",
+      "short": "K. Nzechukwu",
+      "rec": "14-7-1",
+      "country": "Nigeria",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/ngr.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/4245094.png",
+      "win": false
+     },
+     "b": {
+      "id": "5293987",
+      "name": "Elisha Ellison",
+      "short": "E. Ellison",
+      "rec": "5-3",
+      "country": "Estados Unidos",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/5293987.png",
+      "win": false
+     },
+     "live": null,
+     "result": null
+    },
+    {
+     "id": "401936041",
+     "date": "2027-01-16T22:00Z",
+     "weight": "Peso paja femenino",
+     "rounds": 3,
+     "st": "pre",
+     "a": {
+      "id": "4348673",
+      "name": "Sam Hughes",
+      "short": "S. Hughes",
+      "rec": "11-7",
+      "country": "Estados Unidos",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/4348673.png",
+      "win": false
+     },
+     "b": {
+      "id": "3102702",
+      "name": "Karolina Kowalkiewicz",
+      "short": "K. Kowalkiewicz",
+      "rec": "16-10",
+      "country": "Polonia",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/pol.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/3102702.png",
+      "win": false
+     },
+     "live": null,
+     "result": null
+    },
+    {
+     "id": "401936039",
+     "date": "2027-01-16T22:00Z",
+     "weight": "Peso gallo",
+     "rounds": 3,
+     "st": "pre",
+     "a": {
+      "id": "5369414",
+      "name": "John Garza",
+      "short": "J. Garza",
+      "rec": "6-2",
+      "country": "Estados Unidos",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/5369414.png",
+      "win": false
+     },
+     "b": {
+      "id": "5068617",
+      "name": "Toshiomi Kazama",
+      "short": "T. Kazama",
+      "rec": "11-5",
+      "country": "Japón",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/jpn.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/5068617.png",
+      "win": false
+     },
+     "live": null,
+     "result": null
+    },
+    {
+     "id": "401954298",
+     "date": "2027-01-16T22:00Z",
+     "weight": "Peso mediano",
+     "rounds": 3,
+     "st": "pre",
+     "a": {
+      "id": "5401598",
+      "name": "Douglas da Lapa",
+      "short": "D. da Lapa",
+      "rec": "7-0",
+      "country": "Brasil",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/bra.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/5401598.png",
+      "win": false
+     },
+     "b": {
+      "id": "5291733",
+      "name": "Jackson McVey",
+      "short": "J. McVey",
+      "rec": "8-2",
+      "country": "Estados Unidos",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/5291733.png",
+      "win": false
+     },
+     "live": null,
+     "result": null
+    }
+   ]
+  }
+ ]
+}

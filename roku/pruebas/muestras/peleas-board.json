@@ -1,0 +1,446 @@
+{
+ "at": "2026-12-27T07:00:00.000Z",
+ "live": false,
+ "now": [],
+ "next": [
+  {
+   "id": "b2647012",
+   "org": "BOX",
+   "name": "Nasukawa vs. Vargas",
+   "short": "Nasukawa vs. Vargas",
+   "series": "Prime Video Boxing 17",
+   "date": "2027-01-11T00:00:00Z",
+   "first": "2027-01-11T00:00:00Z",
+   "timed": false,
+   "st": "pre",
+   "venue": "Toyota Arena",
+   "city": "Japón",
+   "tv": [],
+   "poster": "https://r2.thesportsdb.com/images/media/event/poster/cjygdd1796835407.jpg",
+   "bouts": 1,
+   "main": {
+    "id": "",
+    "date": "2027-01-11T00:00:00Z",
+    "weight": "",
+    "rounds": 0,
+    "st": "pre",
+    "a": {
+     "id": "",
+     "name": "Nasukawa",
+     "short": "Nasukawa",
+     "rec": "",
+     "ko": null,
+     "stance": "",
+     "country": "",
+     "flag": "",
+     "photo": "",
+     "win": false
+    },
+    "b": {
+     "id": "",
+     "name": "Vargas",
+     "short": "Vargas",
+     "rec": "",
+     "ko": null,
+     "stance": "",
+     "country": "",
+     "flag": "",
+     "photo": "",
+     "win": false
+    },
+    "live": null,
+    "result": null
+   }
+  },
+  {
+   "id": "600062421",
+   "org": "UFC",
+   "name": "UFC Fight Night: Rodriguez vs. Garcia",
+   "short": "Rodriguez vs. Garcia",
+   "date": "2027-01-17T01:00Z",
+   "first": "2027-01-16T22:00Z",
+   "st": "pre",
+   "venue": "American Airlines Center",
+   "city": "Dallas, TX",
+   "tv": [
+    "Paramount+"
+   ],
+   "poster": "",
+   "bouts": 14,
+   "main": {
+    "id": "401932014",
+    "date": "2027-01-17T01:00Z",
+    "weight": "Peso pluma",
+    "rounds": 5,
+    "st": "pre",
+    "a": {
+     "id": "3155420",
+     "name": "Yair Rodriguez",
+     "short": "Y. Rodriguez",
+     "rec": "21-5",
+     "country": "México",
+     "flag": "https://a.espncdn.com/i/teamlogos/countries/500/mex.png",
+     "photo": "https://a.espncdn.com/i/headshots/mma/players/full/3155420.png",
+     "win": false
+    },
+    "b": {
+     "id": "3023804",
+     "name": "Steve Garcia",
+     "short": "S. Garcia",
+     "rec": "19-6",
+     "country": "Estados Unidos",
+     "flag": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png",
+     "photo": "https://a.espncdn.com/i/headshots/mma/players/full/3023804.png",
+     "win": false
+    },
+    "live": null,
+    "result": null
+   }
+  },
+  {
+   "id": "b2619169",
+   "org": "BOX",
+   "name": "Jacob Bank vs. Janibek Alimkhanuly",
+   "short": "Jacob Bank vs. Janibek Alimkhanuly",
+   "series": "",
+   "date": "2027-01-23T00:00:00Z",
+   "first": "2027-01-23T00:00:00Z",
+   "timed": false,
+   "st": "pre",
+   "venue": "Horsens Kommune",
+   "city": "Dinamarca",
+   "tv": [],
+   "poster": "https://r2.thesportsdb.com/images/media/event/poster/n5dq1f1793736180.jpg",
+   "bouts": 1,
+   "main": {
+    "id": "",
+    "date": "2027-01-23T00:00:00Z",
+    "weight": "",
+    "rounds": 0,
+    "st": "pre",
+    "a": {
+     "id": "",
+     "name": "Jacob Bank",
+     "short": "Jacob Bank",
+     "rec": "20-0",
+     "ko": 11,
+     "stance": "Diestro",
+     "country": "Dinamarca",
+     "flag": "",
+     "photo": "",
+     "win": false
+    },
+    "b": {
+     "id": "",
+     "name": "Janibek Alimkhanuly",
+     "short": "Janibek Alimkhanuly",
+     "rec": "17-0",
+     "ko": 12,
+     "stance": "Zurdo",
+     "country": "Kazajistán",
+     "flag": "",
+     "photo": "",
+     "win": false
+    },
+    "live": null,
+    "result": null
+   }
+  },
+  {
+   "id": "b2647013",
+   "org": "BOX",
+   "name": "Daniel Dubois vs. Joseph Parker",
+   "short": "Daniel Dubois vs. Joseph Parker",
+   "series": "",
+   "date": "2027-01-30T00:00:00Z",
+   "first": "2027-01-30T00:00:00Z",
+   "timed": false,
+   "st": "pre",
+   "venue": "Co-op Live",
+   "city": "Reino Unido",
+   "tv": [],
+   "poster": "https://r2.thesportsdb.com/images/media/event/poster/dg0sto1796835623.jpg",
+   "bouts": 1,
+   "main": {
+    "id": "",
+    "date": "2027-01-30T00:00:00Z",
+    "weight": "Peso completo",
+    "rounds": 0,
+    "st": "pre",
+    "a": {
+     "id": "",
+     "name": "Daniel Dubois",
+     "short": "Daniel Dubois",
+     "rec": "24-3",
+     "ko": 23,
+     "stance": "Diestro",
+     "country": "Inglaterra",
+     "flag": "",
+     "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b9/Daniel_Dubois_walkout_%28cropped%29.jpg/500px-Daniel_Dubois_walkout_%28cropped%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+     "win": false
+    },
+    "b": {
+     "id": "",
+     "name": "Joseph Parker",
+     "short": "Joseph Parker",
+     "rec": "36-4",
+     "ko": 24,
+     "stance": "Diestro",
+     "country": "Nueva Zelanda",
+     "flag": "",
+     "photo": "https://upload.wikimedia.org/wikipedia/commons/c/cb/Joseph_Parker_2016.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled",
+     "win": false
+    },
+    "live": null,
+    "result": null
+   }
+  },
+  {
+   "id": "b2647014",
+   "org": "BOX",
+   "name": "Jaron Ennis vs. Josh Kelly",
+   "short": "Jaron Ennis vs. Josh Kelly",
+   "series": "",
+   "date": "2027-02-27T00:00:00Z",
+   "first": "2027-02-27T00:00:00Z",
+   "timed": false,
+   "st": "pre",
+   "venue": "State Farm Arena",
+   "city": "Estados Unidos",
+   "tv": [],
+   "poster": "https://r2.thesportsdb.com/images/media/event/poster/ujdqxk1796835722.jpg",
+   "bouts": 1,
+   "main": {
+    "id": "",
+    "date": "2027-02-27T00:00:00Z",
+    "weight": "",
+    "rounds": 0,
+    "st": "pre",
+    "a": {
+     "id": "",
+     "name": "Jaron Ennis",
+     "short": "Jaron Ennis",
+     "rec": "36-0",
+     "ko": 32,
+     "stance": "Zurdo",
+     "country": "Estados Unidos",
+     "flag": "",
+     "photo": "https://upload.wikimedia.org/wikipedia/commons/e/e5/Jaron_Ennis_2026.png?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail_unscaled",
+     "win": false
+    },
+    "b": {
+     "id": "",
+     "name": "Josh Kelly",
+     "short": "Josh Kelly",
+     "rec": "",
+     "ko": null,
+     "stance": "",
+     "country": "",
+     "flag": "",
+     "photo": "",
+     "win": false
+    },
+    "live": null,
+    "result": null
+   }
+  },
+  {
+   "id": "b2649990",
+   "org": "BOX",
+   "name": "Naoya Inoue vs. Bruce Carrington",
+   "short": "Naoya Inoue vs. Bruce Carrington",
+   "series": "",
+   "date": "2027-03-09T00:00:00Z",
+   "first": "2027-03-09T00:00:00Z",
+   "timed": false,
+   "st": "pre",
+   "venue": "Tokyo Dome",
+   "city": "Japón",
+   "tv": [],
+   "poster": "",
+   "bouts": 1,
+   "main": {
+    "id": "",
+    "date": "2027-03-09T00:00:00Z",
+    "weight": "",
+    "rounds": 0,
+    "st": "pre",
+    "a": {
+     "id": "",
+     "name": "Naoya Inoue",
+     "short": "Naoya Inoue",
+     "rec": "33-0",
+     "ko": 27,
+     "stance": "Diestro",
+     "country": "Japón",
+     "flag": "",
+     "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/49/Naoya_Inoue_20230302suports_03.jpg/500px-Naoya_Inoue_20230302suports_03.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+     "win": false
+    },
+    "b": {
+     "id": "",
+     "name": "Bruce Carrington",
+     "short": "Bruce Carrington",
+     "rec": "",
+     "ko": null,
+     "stance": "",
+     "country": "",
+     "flag": "",
+     "photo": "",
+     "win": false
+    },
+    "live": null,
+    "result": null
+   }
+  }
+ ],
+ "past": [
+  {
+   "id": "600061422",
+   "org": "PFL",
+   "name": "PFL Lyon: Lapilus vs. McKee",
+   "short": "PFL Lyon: Lapilus vs. McKee",
+   "date": "2026-12-19T20:00Z",
+   "first": "2026-12-19T16:00Z",
+   "st": "post",
+   "venue": "LDLC Arena",
+   "city": "Lyon, Francia",
+   "tv": [
+    "ESPN+"
+   ],
+   "poster": "",
+   "bouts": 14,
+   "main": {
+    "id": "401914115",
+    "date": "2026-12-19T20:00Z",
+    "weight": "Peso gallo",
+    "rounds": 5,
+    "st": "post",
+    "a": {
+     "id": "3151934",
+     "name": "Taylor Lapilus",
+     "short": "T. Lapilus",
+     "rec": "26-4",
+     "country": "Francia",
+     "flag": "https://a.espncdn.com/i/teamlogos/countries/500/fra.png",
+     "photo": "https://a.espncdn.com/i/headshots/mma/players/full/3151934.png",
+     "win": true
+    },
+    "b": {
+     "id": "5083027",
+     "name": "Mitch McKee",
+     "short": "M. McKee",
+     "rec": "11-1",
+     "country": "Estados Unidos",
+     "flag": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png",
+     "photo": "https://a.espncdn.com/i/headshots/mma/players/full/5083027.png",
+     "win": false
+    },
+    "live": null,
+    "result": {
+     "method": "",
+     "round": 1,
+     "time": "0:16"
+    }
+   }
+  },
+  {
+   "id": "600061401",
+   "org": "UFC",
+   "name": "UFC 335: Oliveira vs. Lopes",
+   "short": "UFC 335",
+   "date": "2026-12-13T02:00Z",
+   "first": "2026-12-12T22:00Z",
+   "st": "post",
+   "venue": "T-Mobile Arena",
+   "city": "Las Vegas, NV",
+   "tv": [
+    "Paramount+"
+   ],
+   "poster": "",
+   "bouts": 13,
+   "main": {
+    "id": "401913649",
+    "date": "2026-12-13T02:00Z",
+    "weight": "Peso ligero",
+    "rounds": 5,
+    "st": "post",
+    "a": {
+     "id": "2504169",
+     "name": "Charles Oliveira",
+     "short": "C. Oliveira",
+     "rec": "37-12",
+     "country": "Brasil",
+     "flag": "https://a.espncdn.com/i/teamlogos/countries/500/bra.png",
+     "photo": "https://a.espncdn.com/i/headshots/mma/players/full/2504169.png",
+     "win": false
+    },
+    "b": {
+     "id": "4881999",
+     "name": "Diego Lopes",
+     "short": "D. Lopes",
+     "rec": "29-8",
+     "country": "Brasil",
+     "flag": "https://a.espncdn.com/i/teamlogos/countries/500/bra.png",
+     "photo": "https://a.espncdn.com/i/headshots/mma/players/full/4881999.png",
+     "win": true
+    },
+    "live": null,
+    "result": {
+     "method": "KO/TKO",
+     "round": 1,
+     "time": "0:58"
+    }
+   }
+  },
+  {
+   "id": "600062700",
+   "org": "UFC",
+   "name": "UFC Fight Night: Adesanya vs Kopylov",
+   "short": "Adesanya vs Kopylov",
+   "date": "2026-12-05T18:00Z",
+   "first": "2026-12-05T15:00Z",
+   "st": "post",
+   "venue": "ANB Arena",
+   "city": "Riyadh, Arabia Saudita",
+   "tv": [
+    "Paramount+"
+   ],
+   "poster": "",
+   "bouts": 14,
+   "main": {
+    "id": "401938020",
+    "date": "2026-12-05T18:00Z",
+    "weight": "Peso mediano",
+    "rounds": 5,
+    "st": "post",
+    "a": {
+     "id": "4285679",
+     "name": "Israel Adesanya",
+     "short": "I. Adesanya",
+     "rec": "24-7",
+     "country": "Nigeria",
+     "flag": "https://a.espncdn.com/i/teamlogos/countries/500/ngr.png",
+     "photo": "https://a.espncdn.com/i/headshots/mma/players/full/4285679.png",
+     "win": false
+    },
+    "b": {
+     "id": "4300149",
+     "name": "Roman Kopylov",
+     "short": "R. Kopylov",
+     "rec": "17-5",
+     "country": "Rusia",
+     "flag": "https://a.espncdn.com/i/teamlogos/countries/500/rus.png",
+     "photo": "https://a.espncdn.com/i/headshots/mma/players/full/4300149.png",
+     "win": true
+    },
+    "live": null,
+    "result": {
+     "method": "Decisión",
+     "round": 5,
+     "time": "5:00"
+    }
+   }
+  }
+ ]
+}

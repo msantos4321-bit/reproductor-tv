@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Estados de una pantalla: cargando, vacío con acción o error con Reintentar -->
+<component name="StateView" extends="Group">
+  <interface>
+    <field id="state" type="assocarray" onChange="build" />
+    <field id="w" type="float" value="900" />
+    <field id="action" type="boolean" alwaysNotify="true" />
+    <field id="hasButton" type="boolean" />
+  </interface>
+  <script type="text/brightscript" uri="Tema.brs" />
+  <script type="text/brightscript" uri="StateView.brs" />
+</component>

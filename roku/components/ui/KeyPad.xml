@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Teclado propio de Buscar: 6 columnas, nunca se encima con nada -->
+<component name="KeyPad" extends="Group">
+  <interface>
+    <field id="text" type="string" onChange="onText" />
+  </interface>
+  <script type="text/brightscript" uri="Tema.brs" />
+  <script type="text/brightscript" uri="KeyPad.brs" />
+</component>

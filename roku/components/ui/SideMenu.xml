@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Menú lateral de íconos: angosto, y al enfocarse se abre con los nombres, encima del contenido -->
+<component name="SideMenu" extends="Group">
+  <interface>
+    <field id="items" type="array" onChange="build" />
+    <field id="current" type="integer" value="1" onChange="paint" />
+    <field id="index" type="integer" value="1" onChange="paint" />
+    <field id="chosen" type="integer" alwaysNotify="true" />
+    <field id="profile" type="string" onChange="onProfile" />
+    <field id="opened" type="boolean" />
+  </interface>
+  <script type="text/brightscript" uri="Tema.brs" />
+  <script type="text/brightscript" uri="SideMenu.brs" />
+</component>

@@ -16,7 +16,7 @@ sub doRequest()
     x.InitClientCertificates()
     x.EnableEncodings(true)
     x.RetainBodyOnError(true)
-    ua = "CineCasaRoku/1.4"
+    ua = "CineCasaRoku/2.0"
     ' Algunos proveedores solo aceptan apps conocidas: con ellos se presenta como las más comunes
     if Instr(1, r.url, "supabase.co") = 0 then ua = "IPTVSmartersPro"
     x.AddHeader("User-Agent", ua)
@@ -54,7 +54,9 @@ sub doRequest()
                 end for
                 d = out
             end if
-            if r.sortKey <> invalid and r.sortKey <> "" then
+            if r.sortKey = "name" then
+                orderByName(d)
+            else if r.sortKey <> invalid and r.sortKey <> "" then
                 k = r.sortKey
                 for each it in d
                     v = it[k]
@@ -74,8 +76,83 @@ sub doRequest()
                 d = out
             end if
         end if
+        if r.only <> invalid and type(d) = "roAssociativeArray" then
+            o = {}
+            for each k in r.only
+                if d[k] <> invalid then o[k] = d[k]
+            end for
+            d = o
+        end if
+        if r.nodes <> invalid then
+            res.ok = (type(d) = "roArray")
+            res.node = buildNodes(d, r)
+            d = invalid
+        end if
         res.data = d
         res.body = ""
     end if
     m.top.response = res
 end sub
+
+sub orderByName(d as object)
+    for each it in d
+        n = ""
+        if it.name <> invalid and (type(it.name) = "roString" or type(it.name) = "String") then n = LCase(it.name)
+        it["_s"] = n
+    end for
+    d.SortBy("_s")
+end sub
+
+function txt(v as dynamic) as string
+    if v = invalid then return ""
+    t = type(v)
+    if t = "roString" or t = "String" then return v
+    if t = "roInt" or t = "Integer" or t = "roFloat" or t = "Float" or t = "Double" or t = "roDouble" or t = "LongInteger" or t = "roLongInteger" then return Str(v).Trim()
+    return ""
+end function
+
+function picture(v as dynamic) as string
+    s = txt(v)
+    if Left(s, 4) <> "http" then return "pkg:/images/poster.png"
+    return s
+end function
+
+' Arma la lista completa aquí, fuera del hilo de la pantalla
+function buildNodes(d as dynamic, r as object) as object
+    root = CreateObject("roSGNode", "ContentNode")
+    if type(d) <> "roArray" then return root
+    kind = r.nodes
+    nowS = CreateObject("roDateTime").AsSeconds()
+    list = []
+    num = 0
+    for each it in d
+        n = CreateObject("roSGNode", "ContentNode")
+        nm = txt(it.name)
+        if nm = "" then nm = txt(it.title)
+        num = num + 1
+        if kind = "live" then
+            c = txt(it.num)
+            if c = "" then c = Str(num).Trim()
+            logo = txt(it.stream_icon)
+            n.addFields({ kind: "live", xid: txt(it.stream_id), sid: "", ext: "", num: c, logo: logo, now: "", sig: "", frac: -1.0, fav: false, rev: 0, shape: "logo", cat: txt(it.category_id) })
+            n.title = nm
+            n.HDPosterUrl = picture(logo)
+        else if kind = "series" then
+            id = txt(it.series_id)
+            badge = ""
+            if nowS - Int(Val(txt(it.last_modified))) < 7 * 86400 then badge = "EP. NUEVO"
+            n.addFields({ kind: "series", xid: id, sid: id, ext: "", badge: badge, shape: "poster" })
+            n.title = nm
+            n.HDPosterUrl = picture(it.cover)
+        else
+            badge = ""
+            if nowS - Int(Val(txt(it.added))) < 7 * 86400 then badge = "NUEVO"
+            n.addFields({ kind: "movie", xid: txt(it.stream_id), sid: "", ext: txt(it.container_extension), badge: badge, shape: "poster" })
+            n.title = nm
+            n.HDPosterUrl = picture(it.stream_icon)
+        end if
+        list.Push(n)
+    end for
+    if list.Count() > 0 then root.appendChildren(list)
+    return root
+end function

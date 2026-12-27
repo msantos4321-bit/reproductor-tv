@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="GenreTask" extends="Task">
+  <interface>
+    <field id="base" type="string" />
+    <field id="items" type="array" />
+    <field id="res" type="assocarray" />
+  </interface>
+  <script type="text/brightscript" uri="Generos.brs" />
+  <script type="text/brightscript" uri="GenreTask.brs" />
+</component>
