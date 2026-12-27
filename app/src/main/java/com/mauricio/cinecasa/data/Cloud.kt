@@ -107,7 +107,11 @@ object Cloud {
         .replace(Regex("/(live|movie|series|timeshift)/[^/\\s]+/[^/\\s]+/"), "/$1/***/***/")
         .replace(Regex("(username|password)=[^&\\s\"]*", RegexOption.IGNORE_CASE), "$1=***")
 
+    /** Solo para pruebas: contesta en lugar de la nube. */
+    @Volatile internal var debugRpc: ((String, JSONObject) -> String)? = null
+
     private fun rpc(fn: String, body: JSONObject): String {
+        debugRpc?.let { return it(fn, body) }
         val req = Request.Builder().url(URL + fn)
             .header("apikey", KEY)
             .header("Content-Type", "application/json")
