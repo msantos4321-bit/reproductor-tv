@@ -162,9 +162,40 @@ class ShotsTest {
             }
         }
         idle(1500)
+        Thread.sleep(500); idle(400) // los canales se buscan fuera del hilo principal
         val d = org.robolectric.shadows.ShadowDialog.getLatestDialog() ?: return
         val v = d.window!!.decorView
         save(draw(v, v.width, v.height), "7_opciones_partido")
+    }
+
+    // ---------- Bloque 1: pantallas que cambiaron ----------
+    private fun perfiles() {
+        listOf("Mauricio", "Ana", "Niños").forEachIndexed { i, n -> com.mauricio.cinecasa.data.Profiles.applyRemote("p$i", com.mauricio.cinecasa.data.Profile("p$i", n, i, kids = i == 2, created = i + 1L).toJson(), false) }
+    }
+
+    private fun peliculas() = com.mauricio.cinecasa.data.Catalog(
+        movies = (1..40).map { com.mauricio.cinecasa.data.Vod(it, "Película $it (LATINO)", "", 7.9f, System.currentTimeMillis() / 1000 - it * 40_000, if (it % 2 == 0) "1" else "2", "mp4", "", 2026) },
+        vodCats = listOf(com.mauricio.cinecasa.data.Category("1", "ACCIÓN"), com.mauricio.cinecasa.data.Category("2", "COMEDIA")),
+    )
+
+    @Test fun b1PerfilesCelular() { perfiles(); shoot("b1_perfiles_celular", compact = true, w = 360, h = 740) { com.mauricio.cinecasa.ui.ProfilePicker {} } }
+    @Test fun b1PerfilesCelularAcostado() { perfiles(); shoot("b1_perfiles_celular_acostado", compact = true, w = 740, h = 360) { com.mauricio.cinecasa.ui.ProfilePicker {} } }
+    @Test fun b1PerfilesTele() { perfiles(); shoot("b1_perfiles_tele") { com.mauricio.cinecasa.ui.ProfilePicker {} } }
+
+    @Test fun b1InicioClaro() {
+        C.dark = false
+        Repo.debugSetCatalog(peliculas())
+        shoot("b1_inicio_tele_claro") { com.mauricio.cinecasa.ui.HomeScreen() }
+    }
+
+    @Test fun b1PeliculasTele() {
+        Repo.debugSetCatalog(peliculas())
+        shoot("b1_peliculas_tele") { com.mauricio.cinecasa.ui.BrowseScreen(false, null) }
+    }
+
+    @Test fun b1InicioCelular() {
+        Repo.debugSetCatalog(peliculas())
+        shoot("b1_inicio_celular", compact = true, w = 360, h = 740) { com.mauricio.cinecasa.ui.HomeScreen() }
     }
 
     // ---------- Detalle del partido con datos reales de la nube ----------

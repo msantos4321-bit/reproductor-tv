@@ -73,8 +73,9 @@ fun SettingsScreen() {
     LaunchedEffect(Unit) {
         info = Repo.accountInfo()
         infoFailed = info == null
-        runCatching { firstFr.requestFocus() }
     }
+    // El foco se pide al entrar, sin esperar al proveedor: si no, brincaba cuando ya estabas en otra opción
+    LaunchedEffect(Unit) { delay(60); runCatching { firstFr.requestFocus() } }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = if (LocalCompact.current) 12.dp else 32.dp, end = if (LocalCompact.current) 12.dp else 32.dp, top = 28.dp, bottom = 60.dp),
@@ -83,7 +84,7 @@ fun SettingsScreen() {
         Text("Ajustes", color = C.Hi, fontSize = 26.sp, fontWeight = FontWeight.Bold)
         Section("¿Algo no funciona?") {
             Text("Revisa en un momento tu internet, tu activación, la liga de tu servidor y tu cuenta con el proveedor. Te dice en palabras qué falla y si es de la app o de tu proveedor.", color = C.Mid, fontSize = 13.sp)
-            ActionButton("Revisar mi servicio", { checkDlg = true }, primary = true)
+            ActionButton("Revisar mi servicio", { checkDlg = true }, if (isAdmin) Modifier else Modifier.focusRequester(firstFr), primary = true)
         }
         Section("Agregar otra tele o celular") {
             Text("Pon CineCasa en otro aparato de tu casa con tu misma cuenta, sin escribir contraseñas: abre la app en el aparato nuevo y escribe aquí el código que te muestra.", color = C.Mid, fontSize = 13.sp)

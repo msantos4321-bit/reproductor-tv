@@ -144,6 +144,7 @@ class Xtream(private val acc: Account) {
                 activeCons = ui.str("active_cons").toIntOrNull() ?: 0,
                 formats = formats,
                 trial = ui.str("is_trial") == "1",
+                denied = auth == "0" || auth.equals("false", true),
             )
         }
     }
@@ -182,11 +183,12 @@ class Xtream(private val acc: Account) {
     fun categories(action: String): List<Category> = streamList(api(action)) { m ->
         val id = m["category_id"] ?: return@streamList null
         Category(id, m["category_name"].orEmpty().trim())
-    }
+    }.distinctBy { it.id }
 
-    fun vods(): List<Vod> = streamList(api("get_vod_streams")) { m -> vodFrom(m) }
-    fun shows(): List<Show> = streamList(api("get_series")) { m -> showFrom(m) }
-    fun channels(): List<Channel> = streamList(api("get_live_streams")) { m -> channelFrom(m) }
+    // Algunos paneles repiten el mismo título o canal en dos categorías: dos iguales en una lista cierran la app
+    fun vods(): List<Vod> = streamList(api("get_vod_streams")) { m -> vodFrom(m) }.distinctBy { it.id }
+    fun shows(): List<Show> = streamList(api("get_series")) { m -> showFrom(m) }.distinctBy { it.id }
+    fun channels(): List<Channel> = streamList(api("get_live_streams")) { m -> channelFrom(m) }.distinctBy { it.id }
 
     // ---------- Detalles ----------
     fun vodInfo(id: Int): VodInfo {
@@ -251,7 +253,7 @@ class Xtream(private val acc: Account) {
             cover = i.str("cover"),
             trailer = TextUtil.youtubeId(i.str("youtube_trailer")),
             rating = i.str("rating").toFloatOrNull() ?: 0f,
-            seasons = eps.keys.sorted(),
+            seasons = sortSeasons(eps.keys),
             episodes = eps,
         )
     }
@@ -272,6 +274,9 @@ class Xtream(private val acc: Account) {
     }
 
     companion object {
+        /** La temporada 0 son especiales: va al final, no antes de la 1. */
+        fun sortSeasons(s: Collection<Int>): List<Int> = s.sortedBy { if (it == 0) Int.MAX_VALUE else it }
+
         fun vodFrom(m: Map<String, String>): Vod? {
             val id = m.int("stream_id") ?: return null
             return Vod(

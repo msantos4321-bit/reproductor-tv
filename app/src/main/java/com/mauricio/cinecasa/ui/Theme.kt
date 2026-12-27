@@ -31,7 +31,7 @@ object C {
     val OnStrong get() = if (dark) Color(0xFF1D1D1F) else Color(0xFFFFFFFF)
     val Hi get() = if (dark) Color(0xFFF5F5F7) else Color(0xFF1D1D1F)
     val Mid get() = if (dark) Color(0xFFC7C7CC) else Color(0xFF515154)
-    val Low get() = if (dark) Color(0xFF8E8E93) else Color(0xFF86868B)
+    val Low get() = if (dark) Color(0xFF8E8E93) else Color(0xFF6E6E73)
     val Good get() = if (dark) Color(0xFF30D158) else Color(0xFF1E9E5A)
     val Warn get() = if (dark) Color(0xFFFFD60A) else Color(0xFFB26A00)
     val Gold get() = if (dark) Color(0xFFFFD60A) else Color(0xFFB07800)

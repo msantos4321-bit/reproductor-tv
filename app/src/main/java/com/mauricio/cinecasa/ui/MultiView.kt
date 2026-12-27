@@ -43,13 +43,11 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.PlaybackException
-import androidx.media3.common.Player
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
@@ -70,7 +68,6 @@ import kotlinx.coroutines.launch
 fun MultiViewScreen(pool: List<Channel>, first: Channel?) {
     LandscapeWhilePlaying()
     val nav = LocalNav.current
-    val ctx = LocalContext.current
     val c by Repo.catalog.collectAsState()
     val favs by Library.favChannels.collectAsState()
     val recent by Library.recentChannels.collectAsState()
@@ -88,10 +85,7 @@ fun MultiViewScreen(pool: List<Channel>, first: Channel?) {
     var focused by remember { mutableIntStateOf(0) }
     var picker by remember { mutableIntStateOf(-1) } // cuadro para el que se está eligiendo canal
     var maxCons by remember { mutableIntStateOf(0) }
-    val errors = remember { mutableStateListOf<String?>(null, null, null, null) }
-    val ready = remember { mutableStateListOf(false, false, false, false) }
-    val tries = remember { IntArray(4) }
-    val players = remember { List(4) { buildPlayer(ctx, live = true) } }
+    val tiles = List(4) { rememberLiveSession() }
     val tileFr = remember { List(4) { FocusRequester() } }
 
     fun persist() {
@@ -101,34 +95,11 @@ fun MultiViewScreen(pool: List<Channel>, first: Channel?) {
 
     fun load(i: Int) {
         val ch = slots[i]
-        val p = players[i]
-        errors[i] = null; ready[i] = false; tries[i] = 0
-        if (ch == null || i >= count) { p.stop(); p.clearMediaItems(); return }
-        liveMediaItem(ch)?.let { p.setMediaItem(it); p.prepare(); p.playWhenReady = true }
+        if (ch == null || i >= count) tiles[i].stop() else tiles[i].play(ch)
     }
 
     // Para el panel: «en uso ahora» (no se manda qué se ve)
     DisposableEffect(Unit) { com.mauricio.cinecasa.data.License.playing = true; onDispose { com.mauricio.cinecasa.data.License.playing = false } }
-    DisposableEffect(Unit) {
-        val listeners = players.mapIndexed { i, p ->
-            object : Player.Listener {
-                override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_READY) ready[i] = true }
-                override fun onPlayerError(error: PlaybackException) {
-                    val ch = slots[i] ?: return
-                    if (tries[i] < 2) { tries[i]++; liveMediaItem(ch, tries[i])?.let { p.setMediaItem(it); p.prepare() } }
-                    else errors[i] = if (error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS)
-                        "El servidor no dio otra pantalla (límite de tu cuenta)"
-                    else if (error.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED)
-                        "Tu tele no puede decodificar tantos videos a la vez"
-                    else "No se pudo abrir este canal"
-                }
-            }.also { p.addListener(it) }
-        }
-        onDispose {
-            players.forEachIndexed { i, p -> p.removeListener(listeners[i]); p.release() }
-        }
-    }
-
     LaunchedEffect(Unit) {
         for (i in 0 until 4) load(i)
         Repo.accountInfo()?.let { maxCons = it.maxCons }
@@ -136,7 +107,7 @@ fun MultiViewScreen(pool: List<Channel>, first: Channel?) {
     }
     // El audio solo del cuadro seleccionado
     LaunchedEffect(focused, count) {
-        players.forEachIndexed { i, p -> p.volume = if (i == focused) 1f else 0f }
+        tiles.forEachIndexed { i, t -> t.player.volume = if (i == focused) 1f else 0f }
     }
 
     BackHandler {
@@ -167,8 +138,8 @@ fun MultiViewScreen(pool: List<Channel>, first: Channel?) {
             Box(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
                 @Composable
                 fun tile(i: Int, m: Modifier) = MultiTile(
-                    ch = slots[i], focusedTile = focused == i, ready = ready[i], error = errors[i],
-                    player = players[i],
+                    ch = slots[i], focusedTile = focused == i, ready = tiles[i].ready, error = tileError(tiles[i]),
+                    player = tiles[i].player,
                     modifier = m.focusRequester(tileFr[i]).focusProperties { canFocus = picker < 0 }
                         .onFocusChanged { if (it.isFocused) focused = i },
                     onClick = { picker = i },
@@ -213,6 +184,17 @@ fun MultiViewScreen(pool: List<Channel>, first: Channel?) {
                 },
             )
         }
+    }
+}
+
+/** Por qué no abrió un cuadro, en palabras sencillas. */
+private fun tileError(t: LiveSession): String? {
+    if (!t.failed) return null
+    return when (t.error?.errorCode) {
+        PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> "El servidor no dio otra pantalla (límite de tu cuenta)"
+        PlaybackException.ERROR_CODE_DECODER_INIT_FAILED -> "Tu tele no puede decodificar tantos videos a la vez"
+        null -> "Se cortó la señal de este canal"
+        else -> "No se pudo abrir este canal"
     }
 }
 

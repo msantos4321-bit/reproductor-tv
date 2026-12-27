@@ -288,7 +288,7 @@ private fun MyDevices(code: String) {
         Row(Modifier.fillMaxWidth().background(C.Panel2, RoundedCornerShape(10.dp)).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(x.optString("name").ifBlank { "Aparato" } + if (mine) "  (este)" else "", color = C.Hi, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                Text(listOf(devState(x), x.optString("model").takeIf { it.isNotBlank() && it != x.optString("name") }).filterNotNull().joinToString(" · "), color = C.Low, fontSize = 11.sp)
+                Text(listOf(devState(x), x.optString("model").takeIf { it.isNotBlank() && it != x.optString("name") }).filterNotNull().joinToString(" · "), color = C.Low, fontSize = 12.sp)
             }
             Wrap {
                 Pill("Renombrar", false, { toRename = x })
@@ -300,7 +300,7 @@ private fun MyDevices(code: String) {
         Row(Modifier.fillMaxWidth().background(C.Panel2, RoundedCornerShape(10.dp)).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(x.optString("name").ifBlank { "Aparato" }, color = C.Mid, fontSize = 14.sp)
-                Text("Quitado: ya no puede usar tu código", color = C.Low, fontSize = 11.sp)
+                Text("Quitado: ya no puede usar tu código", color = C.Low, fontSize = 12.sp)
             }
             Pill("Permitir otra vez", false, {
                 scope.launch {

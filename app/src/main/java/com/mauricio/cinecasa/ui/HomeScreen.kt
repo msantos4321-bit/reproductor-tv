@@ -55,7 +55,9 @@ import com.mauricio.cinecasa.data.Saved
 import com.mauricio.cinecasa.data.Show
 import com.mauricio.cinecasa.data.TextUtil
 import com.mauricio.cinecasa.data.Vod
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import java.util.Calendar
 
 data class Hero(val key: String, val title: String, val meta: List<String>, val rating: Float, val plot: String, val image: String, val fallback: String = "")
@@ -82,7 +84,7 @@ fun heroFor(t: Tile, c: Catalog): Hero = when (t) {
         t.s.backdrop.ifBlank { t.s.cover }, t.s.cover)
     is Tile.P -> {
         val bg = if (t.p.kind == "movie") Repo.cachedVodInfo(t.p.id)?.backdrop.orEmpty() else c.showById[t.p.seriesId]?.backdrop.orEmpty()
-        Hero(t.key, t.p.title, listOf(t.p.subtitle, "Quedan ${TextUtil.duration(((t.p.dur - t.p.pos) / 1000).toInt())}"), 0f, "", bg.ifBlank { t.p.image }, t.p.image)
+        Hero(t.key, t.p.title, listOf(t.p.subtitle, if (t.p.pos <= 0) "Siguiente episodio" else "Quedan ${TextUtil.duration(((t.p.dur - t.p.pos) / 1000).toInt())}"), 0f, "", bg.ifBlank { t.p.image }, t.p.image)
     }
     is Tile.L -> when (t.s.kind) {
         "movie" -> c.movieById[t.s.id]?.let { heroFor(Tile.M(it), c) }
@@ -97,8 +99,8 @@ fun openTile(t: Tile, nav: Nav, c: Catalog) {
     when (t) {
         is Tile.M -> nav.go(Route.MovieDetail(t.v))
         is Tile.S -> nav.go(Route.ShowDetail(t.s))
-        is Tile.L -> if (t.s.kind == "movie") c.movieById[t.s.id]?.let { nav.go(Route.MovieDetail(it)) }
-        else c.showById[t.s.id]?.let { nav.go(Route.ShowDetail(it)) }
+        is Tile.L -> (if (t.s.kind == "movie") c.movieById[t.s.id]?.let { Route.MovieDetail(it) } else c.showById[t.s.id]?.let { Route.ShowDetail(it) })
+            ?.let { nav.go(it) } ?: titleGone(c, t.s.title, "Quitar de mi lista") { if (Library.inList(t.s.kind, t.s.id)) Library.toggleList(t.s.kind, t.s.id, t.s.title, t.s.image) }
         is Tile.P -> resumeProgress(t.p, nav, c)
         is Tile.Ch -> nav.playLive(t.list, t.list.indexOf(t.ch).coerceAtLeast(0))
     }
@@ -119,12 +121,25 @@ fun HomeScreen() {
     val recentCh by Library.recentChannels.collectAsState()
     val who by com.mauricio.cinecasa.data.Profiles.current.collectAsState()
     // Top 10 de la semana (solo si hay clave de TMDB): lo más visto que sí está en tu catálogo
-    val trending by androidx.compose.runtime.produceState(Pair(emptyList<String>(), emptyList<String>()), c.movies.size) {
-        if (com.mauricio.cinecasa.data.Tmdb.enabled) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            com.mauricio.cinecasa.data.Tmdb.trending("movie") to com.mauricio.cinecasa.data.Tmdb.trending("tv")
-        }
+    val savedTop = remember { nav.state["home_top"] as? HomeTop }
+    val trending by androidx.compose.runtime.produceState(savedTop?.ids ?: Pair(emptyList<String>(), emptyList<String>()), c.movies.size) {
+        if (!com.mauricio.cinecasa.data.Tmdb.enabled || (savedTop != null && System.currentTimeMillis() - savedTop.at < 6 * 3600_000L)) return@produceState
+        val t = withContext(Dispatchers.IO) { com.mauricio.cinecasa.data.Tmdb.trending("movie") to com.mauricio.cinecasa.data.Tmdb.trending("tv") }
+        if (t.first.isNotEmpty() || t.second.isNotEmpty()) { nav.state["home_top"] = HomeTop(System.currentTimeMillis(), t); value = t }
     }
-    val rows = remember(c, progress, myList, lf, favCh, recentCh, who, trending) { buildHomeRows(c, trending) }
+    // Las filas del catálogo se arman fuera del hilo principal y se recuerdan: con miles de títulos, congelaban la tele
+    // al entrar, al regresar y con cada cambio que llegaba de la nube
+    val savedRows = remember { nav.state["home_rows"] as? HomeRows }
+    var catalogRows by remember { mutableStateOf(savedRows?.takeIf { it.c === c && it.lang == lf.id }) }
+    LaunchedEffect(c, lf, trending) {
+        if (catalogRows?.let { it.c === c && it.lang == lf.id && it.top == trending } == true) return@LaunchedEffect
+        val r = withContext(Dispatchers.Default) { c.warm(); HomeRows(c, lf.id, trending, buildCatalogRows(c, trending)) }
+        nav.state["home_rows"] = r
+        catalogRows = r
+    }
+    // Lo de cada persona es poco: se calcula aparte y va primero
+    val mine = remember(c, progress, myList, favCh, recentCh, who) { buildMyRows(c) }
+    val rows = remember(mine, catalogRows) { mine + catalogRows?.rows.orEmpty() }
     var hero by remember { mutableStateOf<Hero?>(null) }
     var focusedTile by remember { mutableStateOf<Tile?>(null) }
 
@@ -196,7 +211,9 @@ fun HomeScreen() {
                                             modifier = Modifier.padding(end = 2.dp), lineHeight = 92.sp)
                                         TileCard(t, false, m, c, onFocused = { focusedTile = t }) { openTile(t, nav, c) }
                                     } else TileCard(t, row.wide, m, c, onFocused = { focusedTile = t },
-                                        onLongClick = if (t is Tile.P) ({ Library.clearProgress(t.p.key) }) else null) { openTile(t, nav, c) }
+                                        onLongClick = if (t is Tile.P) ({
+                                            mem.removing(row.tiles.map { "${row.id}/${it.key}" }, fk, firstFr) { Library.clearProgress(t.p.key) }
+                                        }) else null) { openTile(t, nav, c) }
                                 }
                             }
                         }
@@ -205,7 +222,11 @@ fun HomeScreen() {
             }
         }
     }
-    RestoreFocus(mem, firstFr)
+    if (rows.isEmpty()) {
+        if (catalogRows == null) CenterMessage("Preparando tu inicio…", loading = true)
+        else if (!compact) CenterMessage("No hay títulos para este perfil")
+    }
+    RestoreFocus(mem, firstFr, ready = rows.isNotEmpty())
 }
 
 @Composable
@@ -215,7 +236,7 @@ fun TileCard(t: Tile, wide: Boolean, modifier: Modifier, c: Catalog, onFocused: 
         is Tile.P -> {
             val img = if (t.p.kind == "movie") Repo.cachedVodInfo(t.p.id)?.backdrop?.ifBlank { null } ?: t.p.image
             else c.showById[t.p.seriesId]?.backdrop?.ifBlank { null } ?: t.p.image
-            WideCard(t.p.title, t.p.subtitle, img, onClick, modifier, progress = t.p.fraction, onFocused = onFocused, onLongClick = onLongClick)
+            WideCard(t.p.title, if (t.p.pos <= 0) "Siguiente: ${t.p.subtitle}" else t.p.subtitle, img, onClick, modifier, progress = t.p.fraction, onFocused = onFocused, onLongClick = onLongClick)
         }
         is Tile.M -> PosterCard(t.v.title, t.v.icon, onClick, modifier, onFocused = onFocused,
             badge = listOfNotNull(if (isRecent(t.v.added)) "NUEVO" else null, c.movieLangs(t.v).ifBlank { null }).joinToString(" · ").ifBlank { null },
@@ -233,9 +254,12 @@ fun isRecent(t: Long): Boolean {
     return System.currentTimeMillis() - ms in 0..7L * 86400_000
 }
 
-private fun buildHomeRows(c: Catalog, trending: Pair<List<String>, List<String>> = emptyList<String>() to emptyList()): List<HomeRow> {
+private class HomeTop(val at: Long, val ids: Pair<List<String>, List<String>>)
+private class HomeRows(val c: Catalog, val lang: String, val top: Pair<List<String>, List<String>>, val rows: List<HomeRow>)
+
+/** Lo de cada persona: lo que va viendo, su lista y sus canales. */
+private fun buildMyRows(c: Catalog): List<HomeRow> {
     val rows = ArrayList<HomeRow>()
-    // Lo de cada persona primero: lo que va viendo, su lista y sus canales
     val who = com.mauricio.cinecasa.data.Profiles.current.value?.name?.takeIf { it.isNotBlank() && it != "Invitado" }
     val cw = Library.continueWatching()
     if (cw.isNotEmpty()) rows += HomeRow("cw", if (who != null) "Continuar viendo, $who" else "Continuar viendo", cw.map { Tile.P(it) }, wide = true)
@@ -245,7 +269,12 @@ private fun buildHomeRows(c: Catalog, trending: Pair<List<String>, List<String>>
     if (favCh.isNotEmpty()) rows += HomeRow("fch", "Tus canales favoritos", favCh.map { Tile.Ch(it, favCh) }, wide = true)
     val recentCh = Library.recentChannels.value.mapNotNull { c.channelById[it] }.filter { c.visibleCat(it.cat) && it !in favCh }.take(15)
     if (recentCh.isNotEmpty()) rows += HomeRow("rch", "Canales que viste", recentCh.map { Tile.Ch(it, recentCh) }, wide = true)
+    return rows
+}
 
+/** Filas que salen del catálogo (pesado: se llama fuera del hilo principal). */
+private fun buildCatalogRows(c: Catalog, trending: Pair<List<String>, List<String>>): List<HomeRow> {
+    val rows = ArrayList<HomeRow>()
     val movies = c.visMovies
     val shows = c.visShows
     val year = Calendar.getInstance().get(Calendar.YEAR)

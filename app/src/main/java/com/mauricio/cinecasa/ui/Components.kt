@@ -77,25 +77,57 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** Guarda qué elemento tenía el foco en cada pantalla para regresar ahí al volver. */
 class FocusMemory {
     var key: String? = null
-    val requester = FocusRequester()
+    private val requesters = HashMap<String, FocusRequester>()
+    /** Se quitó una tarjeta manteniendo OK: al soltarlo, ese OK no debe abrir la tarjeta vecina. */
+    private var ignoreRelease = false
+
+    fun requester(k: String): FocusRequester = requesters.getOrPut(k) { FocusRequester() }
+    fun focus(k: String?): Boolean = k != null && requesters[k]?.let { r -> runCatching { r.requestFocus() }.isSuccess } == true
+
+    /** Quita algo de una lista sin perder el foco: primero pasa a la tarjeta vecina y luego borra. */
+    fun removing(keys: List<String>, key: String, fallback: FocusRequester? = null, remove: () -> Unit) {
+        ignoreRelease = true
+        val moved = focus(neighborKey(keys, key))
+        remove()
+        if (!moved && fallback != null) uiScope.launch { delay(80); runCatching { fallback.requestFocus() } }
+    }
+
+    internal fun swallow(e: androidx.compose.ui.input.key.KeyEvent): Boolean {
+        if (!ignoreRelease || (e.key != Key.DirectionCenter && e.key != Key.Enter && e.key != Key.NumPadEnter)) return false
+        if (e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0) { ignoreRelease = false; return false } // un OK nuevo
+        if (e.type == KeyEventType.KeyUp) ignoreRelease = false
+        return true
+    }
+}
+
+/** La tarjeta que queda junto a la que se va a quitar: la siguiente o, si era la última, la anterior. */
+fun neighborKey(keys: List<String>, gone: String): String? {
+    val i = keys.indexOf(gone)
+    return if (i < 0) null else keys.getOrNull(i + 1) ?: keys.getOrNull(i - 1)
 }
 
 fun Modifier.rememberFocus(mem: FocusMemory?, key: String): Modifier {
     if (mem == null) return this
-    val base = this.onFocusChanged { if (it.isFocused) mem.key = key }
-    return if (mem.key == key) base.focusRequester(mem.requester) else base
+    return this.onFocusChanged { if (it.isFocused) mem.key = key }.focusRequester(mem.requester(key)).onPreviewKeyEvent { mem.swallow(it) }
 }
 
+/** [ready] = ya hay contenido; mientras no, espera en vez de rendirse. */
 @Composable
-fun RestoreFocus(mem: FocusMemory, fallback: FocusRequester? = null) {
-    LaunchedEffect(Unit) {
+fun RestoreFocus(mem: FocusMemory, fallback: FocusRequester? = null, ready: Boolean = true) {
+    LaunchedEffect(ready) {
+        if (!ready) return@LaunchedEffect
         delay(60)
-        val ok = mem.key != null && runCatching { mem.requester.requestFocus() }.isSuccess
-        if (!ok && fallback != null) {
+        val key = mem.key
+        if (key != null) repeat(3) {
+            if (mem.focus(key)) return@LaunchedEffect
+            delay(80)
+        }
+        if (fallback != null) {
             repeat(5) {
                 if (runCatching { fallback.requestFocus() }.isSuccess) return@LaunchedEffect
                 delay(100)
@@ -152,7 +184,7 @@ fun PosterCard(
                 if (badge != null) {
                     Text(
                         badge, Modifier.align(Alignment.TopStart).padding(5.dp).background(Color(0xCC000000), RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 1.dp),
-                        color = C.Hi, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                        color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold,
                     )
                 }
                 if (watched) {
@@ -163,7 +195,7 @@ fun PosterCard(
         }
         if (showTitle) {
             Text(
-                title, Modifier.padding(top = 6.dp), color = if (focused) C.Hi else C.Low, fontSize = 11.sp,
+                title, Modifier.padding(top = 6.dp), color = if (focused) C.Hi else C.Low, fontSize = 12.sp,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
@@ -207,7 +239,7 @@ fun WideCard(
             }
         }
         Text(title, Modifier.padding(top = 6.dp), color = if (focused) C.Hi else C.Mid, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (subtitle.isNotBlank()) Text(subtitle, color = C.Low, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (subtitle.isNotBlank()) Text(subtitle, color = C.Low, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

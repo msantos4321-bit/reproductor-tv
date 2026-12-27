@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -62,7 +63,13 @@ fun SearchScreen(initial: String) {
     val ctx = LocalContext.current
     val c by Repo.catalog.collectAsState()
     var query by remember { mutableStateOf(initial.ifBlank { (nav.state["search_q"] as? String).orEmpty() }) }
-    var results by remember { mutableStateOf(SearchResults()) }
+    val lf = com.mauricio.cinecasa.data.LangFilter.current
+    // Lo último que se encontró se recuerda: al volver de una ficha, el foco regresa a su tarjeta de inmediato
+    val last = remember { (nav.state["search_last"] as? LastSearch)?.takeIf { it.q == query && it.c === c && it.lang == lf.id } }
+    var results by remember { mutableStateOf(last?.r ?: SearchResults()) }
+    var rowStates by remember { mutableStateOf(last?.rows ?: HashMap()) }
+    val colState = remember { last?.col ?: LazyListState() }
+    var first by remember { mutableStateOf(true) }
     var searchingPerson by remember { mutableStateOf(false) }
     var recents by remember { mutableStateOf(Prefs.recentSearches) }
     val fieldFr = remember { FocusRequester() }
@@ -88,26 +95,31 @@ fun SearchScreen(initial: String) {
     }
 
     // Resultados mientras se escribe
-    val lf = com.mauricio.cinecasa.data.LangFilter.current
     LaunchedEffect(query, c, lf) {
         nav.state["search_q"] = query
+        val back = first && last != null
+        first = false
+        if (back && last?.done == true) return@LaunchedEffect
+        // Guarda lo encontrado junto con la posición de cada fila
+        fun keep(r: SearchResults, done: Boolean) { results = r; nav.state["search_last"] = LastSearch(query, c, lf.id, r, rowStates, colState, done) }
         if (query.trim().length < 2) { results = SearchResults(); return@LaunchedEffect }
         delay(220)
         val local = withContext(Dispatchers.Default) { Repo.searchLocal(query) }
-        results = local
+        if (!back) { rowStates = HashMap(); keep(local, !Tmdb.enabled || query.trim().length < 4) }
         if (Tmdb.enabled && query.trim().length >= 4) {
             delay(500)
             searchingPerson = true
             val p = withContext(Dispatchers.IO) { Repo.searchPerson(query) }
             searchingPerson = false
             if (p != null && (p.second.isNotEmpty() || p.third.isNotEmpty())) {
-                results = local.copy(person = p.first, personMovies = p.second, personShows = p.third)
-            }
+                keep(local.copy(person = p.first, personMovies = p.second, personShows = p.third), true)
+            } else keep(results, true)
         }
     }
 
     LazyColumn(
         Modifier.fillMaxSize(),
+        state = colState,
         contentPadding = PaddingValues(top = 26.dp, bottom = 50.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
@@ -168,19 +180,19 @@ fun SearchScreen(initial: String) {
                     Text("  Con ${r.person.name} en tu catálogo", color = C.Hi, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
-            if (r.personMovies.isNotEmpty()) item { ResultRow("Películas de ${r.person?.name}", r.personMovies.map { Tile.M(it) }, mem, "pm") }
-            if (r.personShows.isNotEmpty()) item { ResultRow("Series de ${r.person?.name}", r.personShows.map { Tile.S(it) }, mem, "ps") }
-            if (r.movies.isNotEmpty()) item { ResultRow("Películas (${r.movies.size})", r.movies.map { Tile.M(it) }, mem, "m") }
-            if (r.shows.isNotEmpty()) item { ResultRow("Series (${r.shows.size})", r.shows.map { Tile.S(it) }, mem, "s") }
+            if (r.personMovies.isNotEmpty()) item { ResultRow("Películas de ${r.person?.name}", r.personMovies.map { Tile.M(it) }, mem, "pm", rowStates) }
+            if (r.personShows.isNotEmpty()) item { ResultRow("Series de ${r.person?.name}", r.personShows.map { Tile.S(it) }, mem, "ps", rowStates) }
+            if (r.movies.isNotEmpty()) item { ResultRow("Películas (${r.movies.size})", r.movies.map { Tile.M(it) }, mem, "m", rowStates) }
+            if (r.shows.isNotEmpty()) item { ResultRow("Series (${r.shows.size})", r.shows.map { Tile.S(it) }, mem, "s", rowStates) }
             val pm = r.peopleMovies.filter { v -> r.personMovies.none { it.id == v.id } }
             val ps = r.peopleShows.filter { s -> r.personShows.none { it.id == s.id } }
             if (pm.isNotEmpty() || ps.isNotEmpty()) item {
-                ResultRow("Reparto o dirección: «$q»", pm.map { Tile.M(it) } + ps.map { Tile.S(it) }, mem, "pp")
+                ResultRow("Reparto o dirección: «$q»", pm.map { Tile.M(it) } + ps.map { Tile.S(it) }, mem, "pp", rowStates)
             }
             if (r.channels.isNotEmpty()) item {
                 Column {
                     SectionTitle("Canales (${r.channels.size})", Modifier.padding(start = 28.dp))
-                    LazyRow(contentPadding = PaddingValues(horizontal = 28.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    LazyRow(state = remember(rowStates) { rowStates.getOrPut("ch") { LazyListState() } }, contentPadding = PaddingValues(horizontal = 28.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         items(r.channels, key = { it.id }) { ch ->
                             WideCard(ch.name, c.liveCatName[ch.cat].orEmpty(), ch.icon, { nav.playLive(r.channels, r.channels.indexOf(ch)) },
                                 Modifier.rememberFocus(mem, "ch${ch.id}"), width = 170.dp)
@@ -198,16 +210,18 @@ fun SearchScreen(initial: String) {
     LaunchedEffect(Unit) {
         if (mem.key == null) { delay(80); runCatching { fieldFr.requestFocus() } }
     }
-    RestoreFocus(mem)
+    if (mem.key != null) RestoreFocus(mem, fieldFr)
 }
 
+private class LastSearch(val q: String, val c: com.mauricio.cinecasa.data.Catalog, val lang: String, val r: SearchResults, val rows: HashMap<String, LazyListState>, val col: LazyListState, val done: Boolean)
+
 @Composable
-private fun ResultRow(title: String, tiles: List<Tile>, mem: FocusMemory, prefix: String) {
+private fun ResultRow(title: String, tiles: List<Tile>, mem: FocusMemory, prefix: String, rows: HashMap<String, LazyListState>) {
     val nav = LocalNav.current
     val c by Repo.catalog.collectAsState()
     Column {
         SectionTitle(title, Modifier.padding(start = 28.dp))
-        LazyRow(contentPadding = PaddingValues(horizontal = 28.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        LazyRow(state = remember(rows) { rows.getOrPut(prefix) { LazyListState() } }, contentPadding = PaddingValues(horizontal = 28.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             items(tiles, key = { it.key }) { t ->
                 TileCard(t, false, Modifier.rememberFocus(mem, "$prefix/${t.key}"), c) {
                     nav.state["search_q"] = (nav.state["search_q"] as? String).orEmpty()

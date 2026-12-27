@@ -377,12 +377,35 @@ object Sports {
         epgHits[ev.key]?.forEach { id -> scored[id] = maxOf(scored[id] ?: 0, 90) }
         // Cadenas de TV (CBS, FOX, ESPN…) solo dentro de deportes o si el nombre es claro
         val nets = ev.tv.map { TextUtil.norm(it) }.flatMap { k -> tvAlias.entries.firstOrNull { (a, _) -> k == a || k.startsWith(a) }?.value ?: listOf(k) }.filter { it.length >= 3 }
-        if (nets.isNotEmpty()) for (ch in c.visChannels) {
+        val res = nets.map { Regex("(^|[^a-z0-9])" + Regex.escape(it) + "([^a-z0-9+]|$)") }
+        if (res.isNotEmpty()) for (ch in c.visChannels) {
             if (ch.id in scored) continue
             val n = " " + ch.norm + " "
-            if (nets.any { Regex("(^|[^a-z0-9])" + Regex.escape(it) + "([^a-z0-9+]|$)").containsMatchIn(n) }) scored[ch.id] = if (ch.cat in sportsCats) 40 else 25
+            if (res.any { it.containsMatchIn(n) }) scored[ch.id] = if (ch.cat in sportsCats) 40 else 25
         }
         return scored.entries.sortedByDescending { it.value }.mapNotNull { c.channelById[it.key] }.take(12)
+    }
+
+    /** Resultados ya calculados de [channelsFor]; se tiran al cambiar el catálogo. */
+    private var chanMemoFor: Catalog? = null
+    private val chanMemo = HashMap<String, List<Channel>>()
+    private fun chanKey(ev: SpEvent, cats: Set<String>) = "${ev.key}|${ev.tv}|${cats.hashCode()}|${epgHits[ev.key]?.size ?: -1}"
+
+    /** Lo ya calculado, para mostrarlo sin esperar; null si todavía no se busca. */
+    fun channelsReady(ev: SpEvent, c: Catalog, sportsCats: Set<String>): List<Channel>? =
+        synchronized(chanMemo) { if (chanMemoFor === c) chanMemo[chanKey(ev, sportsCats)] else null }
+
+    /** Igual que [channelsFor], pero fuera del hilo principal: con miles de canales congelaba la pantalla. */
+    suspend fun findChannels(ev: SpEvent, c: Catalog, sportsCats: Set<String>): List<Channel> {
+        channelsReady(ev, c, sportsCats)?.let { return it }
+        return withContext(Dispatchers.Default) {
+            channelsFor(ev, c, sportsCats).also { l ->
+                synchronized(chanMemo) {
+                    if (chanMemoFor !== c) { chanMemo.clear(); chanMemoFor = c }
+                    chanMemo[chanKey(ev, sportsCats)] = l
+                }
+            }
+        }
     }
 
     /** Busca el partido en la guía de los canales de deportes (tarda unos segundos; se guarda). */

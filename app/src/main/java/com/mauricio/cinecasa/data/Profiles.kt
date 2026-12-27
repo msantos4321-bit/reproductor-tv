@@ -130,7 +130,7 @@ object Profiles {
     suspend fun openPrivate(pin: String): Profile? {
         val id = privateId(pin)
         Cloud.resetSince(id)
-        val items = Cloud.pull(id) ?: return null
+        val items = Cloud.pull(id)?.items ?: return null
         val meta = items.lastOrNull { it.optString("kind") == "meta" && !it.optBoolean("deleted") }?.optJSONObject("data") ?: return null
         return Profile.from(id, meta, private = true)
     }

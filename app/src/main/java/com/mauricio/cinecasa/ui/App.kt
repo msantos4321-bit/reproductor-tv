@@ -106,6 +106,8 @@ class Nav(
     val playLive: (List<Channel>, Int) -> Unit,
     val memory: (String) -> FocusMemory,
     val state: MutableMap<String, Any>,
+    /** Pantalla que se está viendo (para no abrir algo tarde, cuando ya te fuiste a otra). */
+    val top: () -> Any? = { null },
 )
 
 val LocalNav = staticCompositionLocalOf<Nav> { error("sin navegación") }
@@ -195,19 +197,30 @@ private fun Shell() {
         stack.add(Route.LivePlay(list, list.indexOf(last).coerceAtLeast(0)))
     }
 
+    // Grabando con una cuenta de una sola pantalla, abrir otro video puede cortar la grabación: se pregunta antes
+    val recording = rememberRecording()
+    val recNow by androidx.compose.runtime.rememberUpdatedState(recording)
+    var askPlay by remember { mutableStateOf<Route?>(null) }
+    LaunchedEffect(recording) { if (recording && Prefs.maxCons == 0) Repo.accountInfo() }
+    fun open(r: Route) {
+        val local = r is Route.Play && r.items.getOrNull(r.start)?.let { it.kind == "rec" || com.mauricio.cinecasa.data.Downloads.isDownloaded(it.key) } == true
+        if (recNow && Prefs.maxCons == 1 && !local) askPlay = r else stack.add(r)
+    }
+
     val nav = remember {
         Nav(
             go = { r ->
                 val top = stack.last()
                 if (isTopLevel(r) && isTopLevel(top)) {
                     stack.clear(); stack.add(r)
-                } else stack.add(r)
+                } else if (r is Route.MultiView) open(r) else stack.add(r)
             },
             back = { if (stack.size > 1) stack.removeAt(stack.lastIndex) },
-            play = { items, start, pos -> stack.add(Route.Play(items, start, pos)) },
-            playLive = { ch, i -> stack.add(Route.LivePlay(ch, i)) },
+            play = { items, start, pos -> open(Route.Play(items, start, pos)) },
+            playLive = { ch, i -> open(Route.LivePlay(ch, i)) },
             memory = { k -> memories.getOrPut(k) { FocusMemory() } },
             state = state,
+            top = { stack.lastOrNull() },
         )
     }
 
@@ -219,12 +232,14 @@ private fun Shell() {
     CompositionLocalProvider(LocalNav provides nav) {
         val ls = loadState
         val catalog by Repo.catalog.collectAsState()
-        val emptyCatalog = catalog.movies.isEmpty() && catalog.shows.isEmpty() && catalog.channels.isEmpty()
+        val emptyCatalog = catalog.empty
+        // Sin catálogo, estas pantallas saldrían en blanco; Descargas, Ajustes y Deportes sí funcionan
+        val needsCatalog = top == Route.Home || top is Route.Movies || top is Route.Series || top is Route.Search || top == Route.Live || top == Route.SportsLive
         when {
             emptyCatalog && (ls is LoadState.Loading || ls is LoadState.Idle) ->
                 CenterMessage("Preparando tu catálogo", (ls as? LoadState.Loading)?.msg ?: "Un momento…", loading = true)
-            emptyCatalog && ls is LoadState.Error ->
-                CenterMessage("No se pudo cargar tu catálogo", ls.msg) {
+            emptyCatalog && (ls is LoadState.Error || needsCatalog) ->
+                CenterMessage("No se pudo cargar tu catálogo", (ls as? LoadState.Error)?.msg ?: "Revisa tu internet. Si todo lo demás funciona, revisa tu servicio aquí mismo.") {
                     val admin = Profiles.current.value?.admin == true
                     Wrap(gap = 12.dp) {
                         ActionButton("Reintentar", { Repo.start(force = true) }, primary = true)
@@ -273,6 +288,20 @@ private fun Shell() {
         Box(Modifier.fillMaxSize()) {
             SportsWatcher(playing = watching)
             if (watching) MiniScore()
+        }
+    }
+
+    askPlay?.let { r ->
+        ConfirmDialog("Se está grabando", "Tu cuenta permite una sola pantalla a la vez: si abres este video, la grabación puede cortarse.",
+            "Verlo de todos modos", { askPlay = null; stack.add(r) }, { askPlay = null })
+    }
+    openNotice.value?.let { n ->
+        ConfirmDialog(n.title, n.text, n.action, { openNotice.value = null; n.run() }, { openNotice.value = null }, cancel = "Cerrar")
+    }
+    if (opening.value) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Row(Modifier.background(C.Glass, RoundedCornerShape(12.dp)).padding(horizontal = 22.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Spinner(size = 26.dp)
+            Text("  Abriendo…", color = C.Hi, fontSize = 16.sp)
         }
     }
 
@@ -330,7 +359,7 @@ private fun Sidebar(current: Route, onSelect: (Route) -> Unit) {
                         Spacer(Modifier.width(12.dp))
                         Column {
                             Text(p.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                            Text("Cambiar perfil", fontSize = 11.sp, maxLines = 1)
+                            Text("Cambiar perfil", fontSize = 12.sp, maxLines = 1)
                         }
                     }
                 }
@@ -373,7 +402,7 @@ fun ConfirmDialog(title: String, message: String, confirm: String, onConfirm: ()
             Text(title, color = C.Hi, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text(message, color = C.Mid, fontSize = 15.sp)
             Spacer(Modifier.height(4.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Wrap(gap = 12.dp) {
                 ActionButton(cancel, onDismiss, Modifier.focusRequester(fr))
                 ActionButton(confirm, onConfirm, primary = true)
             }
@@ -432,7 +461,7 @@ private fun PhoneShell(top: Route, canBack: Boolean) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Icon(t.icon, t.label, Modifier.size(24.dp), tint = if (sel) C.Accent else C.Low)
-                    Text(t.label, fontSize = 10.sp, color = if (sel) C.Accent else C.Low, fontWeight = FontWeight.Medium)
+                    Text(t.label, fontSize = 12.sp, color = if (sel) C.Accent else C.Low, fontWeight = FontWeight.Medium)
                 }
             }
         }

@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.LocalContentColor
 
 import androidx.tv.material3.Text
 import com.mauricio.cinecasa.data.LangFilter
@@ -45,7 +46,9 @@ import com.mauricio.cinecasa.data.Library
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Translate
 import com.mauricio.cinecasa.data.Repo
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 private const val ALL = "__all"
 
@@ -59,9 +62,6 @@ fun BrowseScreen(isSeries: Boolean, initialCat: String?) {
     var cat by remember { mutableStateOf(initialCat ?: (nav.state["cat_$kind"] as? String) ?: ALL) }
     var pendingCat by remember { mutableStateOf(cat) }
     var sort by remember { mutableStateOf((nav.state["sort_$kind"] as? String) ?: "new") }
-    val gridState = remember(cat, sort) {
-        nav.state.getOrPut("grid_${kind}_${cat}_$sort") { LazyGridState() } as LazyGridState
-    }
     val catState = remember { nav.state.getOrPut("cats_$kind") { LazyListState() } as LazyListState }
     val firstFr = remember { FocusRequester() }
 
@@ -74,31 +74,37 @@ fun BrowseScreen(isSeries: Boolean, initialCat: String?) {
     }
 
     val cats = if (isSeries) c.visSeriesCats else c.visVodCats
-    val counts = remember(c, isSeries) {
-        if (isSeries) c.visShows.groupingBy { it.cat }.eachCount() else c.visMovies.groupingBy { it.cat }.eachCount()
-    }
     val lf = LangFilter.current
-    val tiles: List<Tile> = remember(c, cat, sort, isSeries, lf) {
-        if (isSeries) {
-            val l = if (cat == ALL) c.visShows else c.visShows.filter { it.cat == cat }
-            when (sort) {
-                "az" -> l.sortedBy { it.title.lowercase() }
-                "rating" -> l.sortedByDescending { if (it.rating > 10) it.rating / 10 else it.rating }
-                "year" -> l.sortedWith(compareByDescending<com.mauricio.cinecasa.data.Show> { it.year }.thenByDescending { it.lastMod })
-                else -> l.sortedByDescending { it.lastMod }
-            }.let { c.dedupeShows(it) }.map { Tile.S(it) }
-        } else {
-            val l = if (cat == ALL) c.visMovies else c.visMovies.filter { it.cat == cat }
-            when (sort) {
-                "az" -> l.sortedBy { it.title.lowercase() }
-                "rating" -> l.sortedByDescending { if (it.rating > 10) it.rating / 10 else it.rating }
-                "year" -> l.sortedWith(compareByDescending<com.mauricio.cinecasa.data.Vod> { it.year }.thenByDescending { it.added })
-                else -> l.sortedByDescending { it.added }
-            }.let { c.dedupeMovies(it) }.map { Tile.M(it) }
-        }
+    // Contar, ordenar y quitar repetidos va fuera del hilo principal; mientras, se queda la rejilla anterior
+    var shown by remember {
+        mutableStateOf((nav.state["browse_$kind"] as? BrowseList)?.takeIf { it.c === c && it.lang == lf.id && it.cat == cat && it.sort == sort })
     }
-    val catName = if (cat == ALL) (if (isSeries) "Todas las series" else "Todas las películas")
-    else (if (isSeries) c.seriesCatName[cat] else c.vodCatName[cat]).orEmpty()
+    LaunchedEffect(c, cat, sort, lf) {
+        val old = shown
+        if (old != null && old.c === c && old.lang == lf.id && old.cat == cat && old.sort == sort) return@LaunchedEffect
+        val r = withContext(Dispatchers.Default) {
+            c.warm()
+            val n = if (old?.c === c) old.counts else if (isSeries) c.visShows.groupingBy { it.cat }.eachCount() else c.visMovies.groupingBy { it.cat }.eachCount()
+            BrowseList(c, lf.id, cat, sort, browseTiles(c, cat, sort, isSeries), n)
+        }
+        nav.state["browse_$kind"] = r
+        shown = r
+    }
+    val tiles = shown?.tiles.orEmpty()
+    val counts = shown?.counts.orEmpty()
+    // La posición y el título corresponden a lo que ya se ve, no a lo que viene en camino
+    val shownCat = shown?.cat ?: cat
+    val shownSort = shown?.sort ?: sort
+    val gridState = remember(shownCat, shownSort) {
+        nav.state.getOrPut("grid_${kind}_${shownCat}_$shownSort") { LazyGridState() } as LazyGridState
+    }
+    // OK sobre una categoría entra a la rejilla; si todavía se está armando, entra en cuanto esté
+    var enterGrid by remember { mutableStateOf(false) }
+    LaunchedEffect(shown, enterGrid) {
+        if (enterGrid && shown?.cat == cat && shown?.sort == sort) { delay(50); enterGrid = false; runCatching { firstFr.requestFocus() } }
+    }
+    val catName = if (shownCat == ALL) (if (isSeries) "Todas las series" else "Todas las películas")
+    else (if (isSeries) c.seriesCatName[shownCat] else c.vodCatName[shownCat]).orEmpty()
 
     if (LocalCompact.current) {
         // Celular: título grande, categorías y orden en carriles que se deslizan, rejilla de 3 columnas
@@ -126,7 +132,7 @@ fun BrowseScreen(isSeries: Boolean, initialCat: String?) {
                             item { Pill(label, sort == k, { sort = k; nav.state["sort_$kind"] = k }) }
                         }
                     }
-                    Text("$catName · ${"%,d".format(tiles.size)} títulos", color = C.Low, fontSize = 12.sp)
+                    Text(if (shown == null) "Preparando la lista…" else "$catName · ${"%,d".format(tiles.size)} títulos", color = C.Low, fontSize = 12.sp)
                 }
             }
             items(tiles, key = { it.key }) { t ->
@@ -155,12 +161,12 @@ fun BrowseScreen(isSeries: Boolean, initialCat: String?) {
             }
             item(key = ALL) {
                 CatItem(if (isSeries) "Todas" else "Todas", if (isSeries) c.visShows.size else c.visMovies.size, cat == ALL,
-                    Modifier.rememberFocus(mem, "cat:$ALL")) { pendingCat = ALL; cat = ALL; runCatching { firstFr.requestFocus() } }
+                    Modifier.rememberFocus(mem, "cat:$ALL")) { pendingCat = ALL; cat = ALL; nav.state["cat_$kind"] = ALL; enterGrid = true }
             }
             items(cats, key = { it.id }) { k ->
                 val n = counts[k.id] ?: 0
-                if (n > 0) CatItem(k.name, n, cat == k.id, Modifier.rememberFocus(mem, "cat:${k.id}").onFocusChanged { if (it.isFocused) pendingCat = k.id }) {
-                    pendingCat = k.id; cat = k.id; runCatching { firstFr.requestFocus() }
+                if (n > 0) CatItem(k.name, n, cat == k.id, Modifier.rememberFocus(mem, "cat:${k.id}").onFocusChanged { if (it.isFocused) { pendingCat = k.id; enterGrid = false } }) {
+                    pendingCat = k.id; cat = k.id; nav.state["cat_$kind"] = k.id; enterGrid = true
                 }
             }
         }
@@ -179,7 +185,9 @@ fun BrowseScreen(isSeries: Boolean, initialCat: String?) {
                 }
             }
             Spacer(Modifier.padding(top = 4.dp))
-            if (tiles.isEmpty()) {
+            if (shown == null) {
+                CenterMessage("Preparando la lista…", loading = true)
+            } else if (tiles.isEmpty()) {
                 CenterMessage("Sin títulos en esta categoría")
             } else {
                 LazyVerticalGrid(
@@ -194,9 +202,9 @@ fun BrowseScreen(isSeries: Boolean, initialCat: String?) {
                         val m = Modifier.rememberFocus(mem, "g:${t.key}").then(if (t === tiles.first()) Modifier.focusRequester(firstFr) else Modifier)
                         when (t) {
                             is Tile.M -> PosterCard(t.v.title, t.v.icon, { nav.go(Route.MovieDetail(t.v)) }, m, width = 104.dp,
-                                progress = prog["movie:${t.v.id}"]?.fraction, badge = if (sort == "year" && t.v.year > 0) t.v.year.toString() else c.movieLangs(t.v).ifBlank { null })
+                                progress = prog["movie:${t.v.id}"]?.fraction, badge = if (shownSort == "year" && t.v.year > 0) t.v.year.toString() else c.movieLangs(t.v).ifBlank { null })
                             is Tile.S -> PosterCard(t.s.title, t.s.cover, { nav.go(Route.ShowDetail(t.s)) }, m, width = 104.dp,
-                                badge = if (sort == "year" && t.s.year > 0) t.s.year.toString() else c.showLangs(t.s).ifBlank { null })
+                                badge = if (shownSort == "year" && t.s.year > 0) t.s.year.toString() else c.showLangs(t.s).ifBlank { null })
                             else -> {}
                         }
                     }
@@ -204,8 +212,30 @@ fun BrowseScreen(isSeries: Boolean, initialCat: String?) {
             }
         }
     }
-    RestoreFocus(mem, firstFr)
+    RestoreFocus(mem, firstFr, ready = shown != null)
 }
+
+private class BrowseList(val c: com.mauricio.cinecasa.data.Catalog, val lang: String, val cat: String, val sort: String, val tiles: List<Tile>, val counts: Map<String, Int>)
+
+/** Títulos de una categoría, en orden y sin repetidos (pesado: fuera del hilo principal). */
+private fun browseTiles(c: com.mauricio.cinecasa.data.Catalog, cat: String, sort: String, isSeries: Boolean): List<Tile> =
+    if (isSeries) {
+        val l = if (cat == ALL) c.visShows else c.visShows.filter { it.cat == cat }
+        when (sort) {
+            "az" -> l.sortedBy { it.title.lowercase() }
+            "rating" -> l.sortedByDescending { if (it.rating > 10) it.rating / 10 else it.rating }
+            "year" -> l.sortedWith(compareByDescending<com.mauricio.cinecasa.data.Show> { it.year }.thenByDescending { it.lastMod })
+            else -> l.sortedByDescending { it.lastMod }
+        }.let { c.dedupeShows(it) }.map { Tile.S(it) }
+    } else {
+        val l = if (cat == ALL) c.visMovies else c.visMovies.filter { it.cat == cat }
+        when (sort) {
+            "az" -> l.sortedBy { it.title.lowercase() }
+            "rating" -> l.sortedByDescending { if (it.rating > 10) it.rating / 10 else it.rating }
+            "year" -> l.sortedWith(compareByDescending<com.mauricio.cinecasa.data.Vod> { it.year }.thenByDescending { it.added })
+            else -> l.sortedByDescending { it.added }
+        }.let { c.dedupeMovies(it) }.map { Tile.M(it) }
+    }
 
 @Composable
 private fun CatItem(name: String, count: Int, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
@@ -225,7 +255,7 @@ private fun CatItem(name: String, count: Int, selected: Boolean, modifier: Modif
         Row(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             platformLogo(name)?.let { PlatformIcon(it, 22.dp); Spacer(Modifier.width(9.dp)) }
             Text(name, Modifier.weight(1f), fontSize = 13.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(count.toString(), fontSize = 11.sp, color = C.Low)
+            Text(count.toString(), fontSize = 12.sp, color = LocalContentColor.current)
         }
     }
 }
@@ -253,10 +283,10 @@ fun MyListScreen() {
                     items(cw, key = { it.key }) { p ->
                         val t = Tile.P(p)
                         TileCard(t, true, Modifier.rememberFocus(mem, t.key).then(if (p === cw.first()) Modifier.focusRequester(firstFr) else Modifier), c,
-                            onLongClick = { Library.clearProgress(p.key) }, onClick = { openTile(t, nav, c) })
+                            onLongClick = { mem.removing(cw.map { Tile.P(it).key }, t.key, firstFr) { Library.clearProgress(p.key) } }, onClick = { openTile(t, nav, c) })
                     }
                 }
-                Text("Mantén OK sobre una tarjeta para quitarla de «Continuar viendo».", color = C.Low, fontSize = 11.sp, modifier = Modifier.padding(start = 28.dp, top = 4.dp))
+                Text("Mantén OK sobre una tarjeta para quitarla de «Continuar viendo».", color = C.Low, fontSize = 12.sp, modifier = Modifier.padding(start = 28.dp, top = 4.dp))
             }
         }
         if (list.isNotEmpty()) item {
@@ -268,10 +298,10 @@ fun MyListScreen() {
                         PosterCard(s.title, s.image, { openTile(t, nav, c) },
                             Modifier.rememberFocus(mem, t.key).then(if (cw.isEmpty() && s === list.first()) Modifier.focusRequester(firstFr) else Modifier),
                             badge = if (s.kind == "series") "SERIE" else null,
-                            onLongClick = { Library.toggleList(s.kind, s.id, s.title, s.image) })
+                            onLongClick = { mem.removing(list.map { Tile.L(it).key }, t.key, firstFr) { Library.toggleList(s.kind, s.id, s.title, s.image) } })
                     }
                 }
-                Text("Mantén OK sobre un título para quitarlo de tu lista.", color = C.Low, fontSize = 11.sp, modifier = Modifier.padding(start = 28.dp, top = 4.dp))
+                Text("Mantén OK sobre un título para quitarlo de tu lista.", color = C.Low, fontSize = 12.sp, modifier = Modifier.padding(start = 28.dp, top = 4.dp))
             }
         }
     }

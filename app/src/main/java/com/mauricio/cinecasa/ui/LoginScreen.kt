@@ -129,7 +129,7 @@ fun LoginScreen(onPair: () -> Unit = {}) {
                 if (error.isNotEmpty()) Text(error, color = C.Accent, fontSize = 13.sp)
                 if (detail.isNotEmpty()) {
                     var showDetail by remember { mutableStateOf(false) }
-                    if (showDetail) Text("Detalle técnico:\n$detail", color = C.Low, fontSize = 11.sp, lineHeight = 15.sp)
+                    if (showDetail) Text("Detalle técnico:\n$detail", color = C.Low, fontSize = 12.sp, lineHeight = 15.sp)
                     else Pill("Ver detalle técnico", false, { showDetail = true })
                 }
                 Spacer(Modifier.height(4.dp))
@@ -153,6 +153,7 @@ private fun PhoneSetup(known: Boolean, onData: (String, String, String) -> Unit)
     var code by remember { mutableStateOf<String?>(null) }
     var failed by remember { mutableStateOf(false) }
     var offer by remember { mutableStateOf<com.mauricio.cinecasa.data.Cloud.PairOffer?>(null) }
+    val send by androidx.compose.runtime.rememberUpdatedState(onData)
     // Al mismo tiempo: si un celular de la casa ya tiene CineCasa, puede aprobar esta tele con el mismo QR
     LaunchedEffect(Unit) {
         while (true) {
@@ -179,11 +180,15 @@ private fun PhoneSetup(known: Boolean, onData: (String, String, String) -> Unit)
                 kotlinx.coroutines.delay(3_000)
                 val r = com.mauricio.cinecasa.data.Cloud.pairGet(tp) ?: continue
                 when (r.optString("status")) {
-                    "ok" -> { done = true; onData(r.optString("server"), r.optString("user"), r.optString("pass")) }
+                    "ok" -> {
+                        // Si venía un dato mal escrito, el cliente lo corrige y lo manda otra vez: hace falta un código nuevo.
+                        // Si entró bien, esta pantalla se va sola y aquí se cancela.
+                        done = true; code = null
+                        send(r.optString("server"), r.optString("user"), r.optString("pass"))
+                    }
                     "expired" -> break
                 }
             }
-            if (done) break
         }
     }
     Text("Escanea con tu celular", color = C.Hi, fontSize = 18.sp, fontWeight = FontWeight.Bold)

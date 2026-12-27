@@ -6,6 +6,7 @@ import android.os.Build
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,6 +36,9 @@ object Cloud {
     private lateinit var sp: SharedPreferences
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO + kotlinx.coroutines.CoroutineExceptionHandler { _, e -> android.util.Log.w("CineCasa", "error en segundo plano", e) })
     private val mutex = Mutex()
+    private val syncMutex = Mutex()
+    /** Hubo un corte (o la app acaba de abrir): antes de subir hay que ver si la nube tiene algo más nuevo. */
+    @Volatile private var pullFirst = true
     private val outbox = LinkedHashMap<String, JSONObject>()
     private var flushJob: Job? = null
     private var loopJob: Job? = null
@@ -77,8 +81,16 @@ object Cloud {
 
     /** joined = este aparato se unió a un hogar que ya existía (sus perfiles vienen de la nube). */
     fun setHousehold(id: String, secret: String, joined: Boolean = false) {
-        sp.edit().putString("hhId", id).putString("hhSecret", secret).remove("since").putBoolean("hhJoined", joined).apply()
+        sp.edit().putString("hhId", id).putString("hhSecret", secret).remove("since")
+            .putBoolean("hhJoined", joined).putBoolean("hhAnnounce", joined).apply()
+        _revoked.value = false
     }
+
+    /** Al volver a una casa, la nube aún puede tener a este aparato como «quitado»: primero hay que avisar que regresó. */
+    private var mustAnnounce: Boolean
+        get() = sp.getBoolean("hhAnnounce", false)
+        set(v) = sp.edit().putBoolean("hhAnnounce", v).apply()
+
     /** Se unió a un hogar y todavía no ha bajado sus perfiles. */
     var joinedPending: Boolean
         get() = sp.getBoolean("hhJoined", false)
@@ -87,6 +99,7 @@ object Cloud {
     fun forgetHousehold() {
         sp.edit().remove("hhId").remove("hhSecret").remove("since").remove("outbox").apply()
         synchronized(outbox) { outbox.clear() }
+        _revoked.value = false
     }
 
     fun sha(s: String): String = MessageDigest.getInstance("SHA-256").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
@@ -157,7 +170,7 @@ object Cloud {
 
     private fun scheduleFlush(delayMs: Long = 3000) {
         flushJob?.cancel()
-        flushJob = io.launch { delay(delayMs); flush() }
+        flushJob = io.launch { delay(delayMs); if (pullFirst && hasHousehold) syncNow() else flush() }
     }
 
     suspend fun flush(): Boolean = mutex.withLock {
@@ -174,7 +187,7 @@ object Cloud {
                 }
                 _online.value = true
                 true
-            } catch (e: Exception) { _online.value = false; false }
+            } catch (e: Exception) { _online.value = false; pullFirst = true; false }
         }
     }
 
@@ -186,17 +199,19 @@ object Cloud {
     }
     fun resetSince(scope: String) { setSince(scope, "1970-01-01T00:00:00Z") }
 
+    /** Lo que llegó de la nube y hasta qué fecha cubre. La fecha se guarda DESPUÉS de aplicar los cambios. */
+    class Pulled(val items: List<JSONObject>, val upTo: String?)
+
     /** Trae los cambios de un "scope" (el hogar '_' o un perfil). */
-    suspend fun pull(scope: String): List<JSONObject>? = withContext(Dispatchers.IO) {
+    suspend fun pull(scope: String): Pulled? = withContext(Dispatchers.IO) {
         if (!hasHousehold) return@withContext null
         try {
             val body = JSONObject().put("p_h", householdId).put("p_s", householdSecret)
                 .put("p_since", since(scope)).put("p_scopes", JSONArray().put(scope))
             val a = JSONArray(rpc("cc_get", body))
             val out = (0 until a.length()).mapNotNull { a.optJSONObject(it) }
-            out.lastOrNull()?.optString("updated_at")?.takeIf { it.isNotBlank() }?.let { setSince(scope, it) }
             _online.value = true
-            out
+            Pulled(out, out.lastOrNull()?.optString("updated_at")?.takeIf { it.isNotBlank() })
         } catch (e: Exception) { _online.value = false; null }
     }
 
@@ -204,25 +219,82 @@ object Cloud {
         try { rpc("cc_wipe_scope", JSONObject().put("p_h", householdId).put("p_s", householdSecret).put("p_scope", scope)) } catch (_: Exception) {}
     }
 
-    /** Sincroniza: sube lo pendiente y baja lo del hogar y del perfil activo. */
+    /** Avisa a la nube que este aparato está activo (al volver a unirse a una casa). */
+    private suspend fun announce(): Boolean = withContext(Dispatchers.IO) {
+        try {
+            rpc("cc_put", JSONObject().put("p_h", householdId).put("p_s", householdSecret).put("p_items", JSONArray().put(deviceItem())))
+            mustAnnounce = false
+            true
+        } catch (e: Exception) { _online.value = false; false }
+    }
+
+    /** Fecha (ms) de un avance que viene de la nube; los borrados de versiones anteriores solo traen la del servidor. */
+    private fun changedAt(o: JSONObject): Long {
+        o.optJSONObject("data")?.optLong("up")?.takeIf { it > 0 }?.let { return it }
+        return try {
+            java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.US)
+                .apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.parse(o.optString("updated_at").take(19))?.time ?: 0L
+        } catch (_: Exception) { 0L }
+    }
+
+    /**
+     * ¿Se aplica este cambio de la nube? Si aquí hay uno sin subir de lo mismo, manda el de aquí,
+     * salvo que sea un avance de reproducción más viejo: ese se quita de la cola para no pisar el nuevo.
+     */
+    private fun remoteWins(o: JSONObject): Boolean = synchronized(outbox) {
+        val k = itemKey(o)
+        val mine = outbox[k] ?: return true
+        if (o.optString("kind") != "progress") return false
+        if (changedAt(o) <= (mine.optJSONObject("data")?.optLong("up") ?: 0L)) return false
+        outbox.remove(k)
+        persistOutbox()
+        true
+    }
+
+    /**
+     * Sincroniza: baja lo del hogar y del perfil activo, y luego sube lo pendiente.
+     * Primero se baja para que un aparato que estuvo sin internet no pise lo nuevo con lo viejo.
+     */
     suspend fun syncNow() {
         if (!hasHousehold && !ensureHousehold()) return
+        syncMutex.withLock {
+            if (mustAnnounce && !announce()) return
+            val home = householdId
+            val gen = Library.generation
+            val cur = Profiles.current.value?.takeIf { !it.guest }
+
+            val shared = pull("_") ?: return
+            // Lo que ya llegó se aplica completo aunque la pantalla que lo pidió se haya cerrado
+            withContext(NonCancellable) {
+                if (householdId != home) return@withContext
+                shared.items.forEach { o ->
+                    val kind = o.optString("kind"); val key = o.optString("key"); val del = o.optBoolean("deleted")
+                    if (kind == "device" && key == deviceId && del) { _revoked.value = true; return@forEach }
+                    if (!remoteWins(o)) return@forEach
+                    when (kind) {
+                        "profile" -> Profiles.applyRemote(key, o.optJSONObject("data"), del)
+                        "device" -> Devices.applyRemote(key, o.optJSONObject("data"), del)
+                        "pick" -> Quiniela.applyRemote(key, o.optJSONObject("data"), del)
+                    }
+                }
+                if (!_revoked.value) shared.upTo?.let { setSince("_", it) }
+            }
+            if (_revoked.value || householdId != home) return
+
+            if (cur != null) {
+                val mine = pull(cur.id) ?: return
+                withContext(NonCancellable) {
+                    // Si cambió el perfil mientras bajaba, no se guarda la fecha: se vuelve a pedir la próxima vez
+                    val all = mine.items.all { o -> Library.applyRemoteIf(gen, cur.id) { if (remoteWins(o)) Library.applyRemote(o.optString("kind"), o.optString("key"), o.optJSONObject("data"), o.optBoolean("deleted")) } }
+                    if (all) Library.applyRemoteIf(gen, cur.id) { mine.upTo?.let { setSince(cur.id, it) } }
+                }
+            }
+            // Avances en espera de otro perfil: solo se revisa cuál es más nuevo, sin aplicar nada
+            val others = synchronized(outbox) { outbox.values.filter { it.optString("kind") == "progress" }.map { it.optString("scope") }.toSet() } - setOfNotNull(cur?.id)
+            for (s in others) (pull(s) ?: return).items.forEach { if (it.optString("kind") == "progress") remoteWins(it) }
+            pullFirst = false
+        }
         flush()
-        pull("_")?.forEach { o ->
-            val kind = o.optString("kind"); val key = o.optString("key"); val del = o.optBoolean("deleted")
-            when (kind) {
-                "profile" -> Profiles.applyRemote(key, o.optJSONObject("data"), del)
-                "device" -> if (key == deviceId && del) _revoked.value = true else Devices.applyRemote(key, o.optJSONObject("data"), del)
-                "pick" -> Quiniela.applyRemote(key, o.optJSONObject("data"), del)
-            }
-        }
-        val cur = Profiles.current.value
-        if (cur != null && !cur.guest) {
-            pull(cur.id)?.forEach { o ->
-                if (Profiles.current.value?.id == cur.id)
-                    Library.applyRemote(o.optString("kind"), o.optString("key"), o.optJSONObject("data"), o.optBoolean("deleted"))
-            }
-        }
     }
 
     /** Ciclo en segundo plano mientras la app está abierta. */
@@ -240,11 +312,14 @@ object Cloud {
         }
     }
 
+    private fun deviceItem() = JSONObject().put("scope", "_").put("kind", "device").put("key", deviceId).put("deleted", false).put("data", deviceData())
+
+    private fun deviceData() = JSONObject().put("name", deviceName).put("model", Build.MODEL ?: "").put("seen", System.currentTimeMillis())
+        .put("version", com.mauricio.cinecasa.BuildConfig.VERSION_NAME)
+
     fun registerDevice() {
         if (!::sp.isInitialized) return
-        val d = JSONObject().put("name", deviceName).put("model", Build.MODEL ?: "").put("seen", System.currentTimeMillis())
-            .put("version", com.mauricio.cinecasa.BuildConfig.VERSION_NAME)
-        enqueue("_", "device", deviceId, d)
+        enqueue("_", "device", deviceId, deviceData())
     }
 
     fun removeDevice(id: String) = enqueue("_", "device", id, null, true)

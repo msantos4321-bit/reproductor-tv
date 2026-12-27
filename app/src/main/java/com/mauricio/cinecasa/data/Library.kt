@@ -37,6 +37,9 @@ object Library {
     private var sp: SharedPreferences? = null
     /** Perfil activo para sincronizar (null = no sincronizar). */
     private var scope: String? = null
+    /** Cambia cada vez que se abre un perfil: así un cambio que venía en camino no cae en otro. */
+    @Volatile internal var generation = 0
+        private set
 
     private val _progress = MutableStateFlow<Map<String, Progress>>(emptyMap())
     val progress: StateFlow<Map<String, Progress>> get() = _progress
@@ -61,7 +64,9 @@ object Library {
      * Cambia al perfil indicado. persist=false (invitado/privado) => nada se guarda en este aparato.
      * sync=false (invitado) => nada sube a la nube.
      */
+    @Synchronized
     fun switchTo(profileId: String, persist: Boolean, sync: Boolean) {
+        generation++
         sp = if (persist) appCtx.getSharedPreferences("library_$profileId", Context.MODE_PRIVATE) else null
         scope = if (sync) profileId else null
         val p = sp
@@ -135,20 +140,26 @@ object Library {
     private fun putInts(k: String, v: Collection<Int>) { sp?.edit()?.putString(k, JSONArray(v.toList()).toString())?.apply() }
 
     // ---------- Progreso ----------
-    fun saveProgress(item: PlayItem, pos: Long, dur: Long) {
+    /** [next] = el episodio que sigue: al terminar uno, «Continuar viendo» ofrece ese. */
+    fun saveProgress(item: PlayItem, pos: Long, dur: Long, next: PlayItem? = null) {
         if (item.kind == "rec") { Recorder.savePos(item.id, pos, dur); return }
         if (dur <= 0 || pos < 0) return
         val finished = pos >= dur * 0.92 || dur - pos < 90_000 && dur > 10 * 60_000
         val m = _progress.value.toMutableMap()
         if (finished) {
-            if (m.remove(item.key) != null) emit("progress", item.key, null, true)
-            if (item.kind == "episode") markWatched(item.id, true)
+            if (m.remove(item.key) != null) dropProgress(item.key)
+            if (item.kind == "episode") {
+                if (item.id !in _watched.value) markWatched(item.id, true)
+                if (next != null && next.kind == "episode" && next.seriesId == item.seriesId && next.key !in m) {
+                    dropOtherEpisodes(m, next)
+                    val p = Progress(next.key, next.kind, next.id, next.seriesId, next.title, next.subtitle, next.image, 0, 0, System.currentTimeMillis(), next.season, next.ep)
+                    m[next.key] = p
+                    emit("progress", p.key, p.toJson())
+                }
+            }
         } else if (pos > 15_000) {
             // Para series solo guardamos el episodio en curso
-            if (item.kind == "episode") {
-                val old = m.entries.filter { it.value.kind == "episode" && it.value.seriesId == item.seriesId && it.key != item.key }.map { it.key }
-                old.forEach { m.remove(it); emit("progress", it, null, true) }
-            }
+            if (item.kind == "episode") dropOtherEpisodes(m, item)
             val p = Progress(item.key, item.kind, item.id, item.seriesId, item.title, item.subtitle, item.image, pos, dur, System.currentTimeMillis(), item.season, item.ep)
             m[item.key] = p
             emit("progress", p.key, p.toJson())
@@ -157,9 +168,17 @@ object Library {
         persistProgress()
     }
 
+    private fun dropOtherEpisodes(m: MutableMap<String, Progress>, item: PlayItem) {
+        val old = m.entries.filter { it.value.kind == "episode" && it.value.seriesId == item.seriesId && it.key != item.key }.map { it.key }
+        old.forEach { m.remove(it); dropProgress(it) }
+    }
+
+    /** El borrado lleva su hora para que, sin internet de por medio, no quite un avance más nuevo de otro aparato. */
+    private fun dropProgress(key: String) = emit("progress", key, JSONObject().put("up", System.currentTimeMillis()), true)
+
     fun clearProgress(key: String) {
         _progress.value = _progress.value - key
-        emit("progress", key, null, true)
+        dropProgress(key)
         persistProgress()
     }
 
@@ -223,6 +242,14 @@ object Library {
         set(v) { sp?.edit()?.putInt("lastch", v)?.apply() }
 
     // ---------- Cambios que llegan de otros aparatos ----------
+    /** Hace [block] solo si sigue abierto el mismo perfil; devuelve false si ya cambió. */
+    @Synchronized
+    internal fun applyRemoteIf(gen: Int, profileId: String, block: () -> Unit): Boolean {
+        if (gen != generation || scope != profileId) return false
+        block()
+        return true
+    }
+
     fun applyRemote(kind: String, key: String, data: JSONObject?, deleted: Boolean) {
         when (kind) {
             "mylist" -> {
@@ -233,7 +260,10 @@ object Library {
             }
             "progress" -> {
                 val m = _progress.value.toMutableMap()
-                if (deleted || data == null) m.remove(key) else {
+                if (deleted || data == null) {
+                    val up = data?.optLong("up") ?: 0L
+                    if (up <= 0 || (m[key]?.updated ?: 0L) <= up) m.remove(key)
+                } else {
                     val p = data.toProgress()
                     val cur = m[key]
                     if (cur == null || p.updated >= cur.updated) m[key] = p
