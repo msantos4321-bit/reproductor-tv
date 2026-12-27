@@ -157,7 +157,7 @@ class MySpaceTest {
         SavedFights.toggle(SavedFights.list.value.first())
         assertEquals(listOf("b2"), SavedFights.list.value.map { it.id })
         // Y llega de otro aparato
-        Library.applyRemote("fight", "p9", JSONObject().put("id", "p9").put("title", "E vs F").put("when", 50).put("org", "PFL"), false)
+        Library.applyRemote("fight", "p9", JSONObject().put("id", "p9").put("t", "E vs F").put("w", 50).put("o", "PFL"), false)
         assertEquals("p9", SavedFights.list.value.first().id)
         Library.applyRemote("fight", "p9", null, true)
         assertEquals(listOf("b2"), SavedFights.list.value.map { it.id })

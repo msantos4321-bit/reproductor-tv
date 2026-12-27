@@ -5,19 +5,21 @@ import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Una pelea guardada en «Mi espacio». */
+/**
+ * Peleas guardadas en «Mi espacio». [whenMs] a las 23:59 (hora del aparato) quiere decir
+ * que todavía no hay hora confirmada.
+ */
 data class SavedFight(val id: String, val title: String, val whenMs: Long, val image: String?, val org: String)
 
-/** Peleas guardadas del perfil: se guardan y sincronizan igual que los equipos seguidos (tipo «fight»). */
+/** Se guardan y sincronizan igual que los equipos seguidos (ver [Library]). */
 object SavedFights {
     private val _list = MutableStateFlow<List<SavedFight>>(emptyList())
     val list: StateFlow<List<SavedFight>> get() = _list
 
     fun has(id: String) = _list.value.any { it.id == id }
 
-    /** Agrega o actualiza (si cambió la fecha o la foto). */
     fun add(f: SavedFight) {
-        _list.value = sorted(_list.value.filterNot { it.id == f.id } + f)
+        _list.value = (_list.value.filterNot { it.id == f.id } + f).sortedBy { it.whenMs }
         Library.fightChanged(f.id, f.toJson())
     }
 
@@ -29,12 +31,17 @@ object SavedFights {
 
     fun toggle(f: SavedFight) = if (has(f.id)) remove(f.id) else add(f)
 
-    private fun sorted(l: List<SavedFight>) = l.sortedBy { it.whenMs }
+    /** La fuente cambió la fecha o ya llegó la foto: se pone al día lo guardado. */
+    fun update(f: SavedFight) {
+        val old = _list.value.firstOrNull { it.id == f.id } ?: return
+        val n = f.copy(image = f.image ?: old.image)
+        if (n != old) add(n)
+    }
 
     internal fun load(raw: String?) {
         _list.value = try {
             val a = JSONArray(raw ?: "[]")
-            sorted((0 until a.length()).mapNotNull { a.optJSONObject(it)?.let(::from) })
+            (0 until a.length()).mapNotNull { a.optJSONObject(it)?.toFight() }.filter { it.id.isNotBlank() }.sortedBy { it.whenMs }
         } catch (_: Exception) { emptyList() }
     }
 
@@ -42,14 +49,10 @@ object SavedFights {
 
     internal fun applyRemote(key: String, data: JSONObject?, deleted: Boolean) {
         val rest = _list.value.filterNot { it.id == key }
-        val f = if (deleted || data == null) null else from(data)
-        _list.value = if (f == null) rest else sorted(rest + f)
+        val f = if (deleted || data == null || data.optString("id").isBlank()) null else data.toFight()
+        _list.value = if (f == null) rest else (rest + f).sortedBy { it.whenMs }
     }
 
-    internal fun SavedFight.toJson(): JSONObject = JSONObject().put("id", id).put("title", title).put("when", whenMs).put("image", image ?: "").put("org", org)
-
-    private fun from(o: JSONObject): SavedFight? {
-        val id = o.optString("id").ifBlank { return null }
-        return SavedFight(id, o.optString("title"), o.optLong("when"), o.optString("image").ifBlank { null }, o.optString("org"))
-    }
+    internal fun SavedFight.toJson(): JSONObject = JSONObject().put("id", id).put("t", title).put("w", whenMs).put("img", image ?: "").put("o", org)
+    private fun JSONObject.toFight() = SavedFight(optString("id"), optString("t"), optLong("w"), optString("img").ifBlank { null }, optString("o"))
 }

@@ -129,11 +129,6 @@ object Library {
         _seen.value.forEach { emit("seen", it.key, JSONObject().put("at", it.value)) }
     }
 
-    internal fun fightChanged(id: String, data: JSONObject?) {
-        sp?.edit()?.putString("fights", SavedFights.dump())?.apply()
-        emit("fight", id, data, data == null)
-    }
-
     fun markSeen(key: String) {
         val now = System.currentTimeMillis()
         if (now - (_seen.value[key] ?: 0L) < 60_000) return // durante los créditos se guarda cada rato
@@ -152,6 +147,11 @@ object Library {
     internal fun teamChanged(key: String, data: JSONObject?) {
         sp?.edit()?.putString("teams", Teams.dump())?.apply()
         emit("team", key, data, data == null)
+    }
+
+    internal fun fightChanged(key: String, data: JSONObject?) {
+        sp?.edit()?.putString("fights", SavedFights.dump())?.apply()
+        emit("fight", key, data, data == null)
     }
 
     internal fun noSpoilChanged(key: String, on: Boolean) {
@@ -175,6 +175,7 @@ object Library {
     /** [next] = el episodio que sigue: al terminar uno, «Continuar viendo» ofrece ese. */
     fun saveProgress(item: PlayItem, pos: Long, dur: Long, next: PlayItem? = null) {
         if (item.kind == "rec") { Recorder.savePos(item.id, pos, dur); return }
+        if (item.kind == "catchup") return // un programa pasado de la guía no es «Continuar viendo»
         if (dur <= 0 || pos < 0) return
         val finished = pos >= dur * 0.92 || dur - pos < 90_000 && dur > 10 * 60_000
         val m = _progress.value.toMutableMap()

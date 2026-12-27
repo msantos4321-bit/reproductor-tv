@@ -273,6 +273,25 @@ class Xtream(private val acc: Account) {
         return out.filter { it.end > now }.sortedBy { it.start }
     }
 
+    /**
+     * Guía para la rejilla: con [full] trae también lo que ya pasó (canales que guardan programas).
+     * Si el panel no tiene la tabla completa, se usa la corta.
+     */
+    fun guide(streamId: Int, full: Boolean, now: Long = System.currentTimeMillis()): List<GuideProg> {
+        fun read(action: String, vararg p: Pair<String, String>): List<GuideProg> {
+            val arr = JSONObject(Net.get(api(action, "stream_id" to streamId.toString(), *p), Net.quick)).optJSONArray("epg_listings") ?: return emptyList()
+            return (0 until arr.length()).mapNotNull { n ->
+                val o = arr.optJSONObject(n) ?: return@mapNotNull null
+                val start = o.str("start_timestamp").toLongOrNull()?.times(1000) ?: parseDate(o.str("start"))
+                val end = o.str("stop_timestamp").toLongOrNull()?.times(1000) ?: parseDate(o.str("end"))
+                if (start <= 0 || end <= start || end < now - 25 * 3600_000L || start > now + 26 * 3600_000L) null
+                else GuideProg(TextUtil.maybeB64(o.str("title")).trim(), TextUtil.maybeB64(o.str("description")).trim(), start, end, o.str("start"))
+            }.sortedBy { it.start }
+        }
+        if (full) runCatching { read("get_simple_data_table") }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { return it }
+        return read("get_short_epg", "limit" to "48")
+    }
+
     companion object {
         /** La temporada 0 son especiales: va al final, no antes de la 1. */
         fun sortSeasons(s: Collection<Int>): List<Int> = s.sortedBy { if (it == 0) Int.MAX_VALUE else it }

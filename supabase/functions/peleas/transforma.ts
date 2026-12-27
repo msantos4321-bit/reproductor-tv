@@ -42,10 +42,32 @@ export function evento(e: J, org: Org): J {
   const cs: J[] = e?.competitions ?? [], m = cs[cs.length - 1] ?? {}, p = pelea(m), tv = [...new Set(cs.flatMap((c) => (c.broadcasts ?? []).flatMap((b: J) => b.names ?? [])))].slice(0, 4);
   return { id: String(e.id), org, name: e.name ?? "", short: /\d/.test(e.shortName ?? "") ? e.shortName : (e.name ?? "").replace(/^UFC Fight Night:\s*/i, "") || e.shortName || "", date: m.date ?? e.date ?? "", first: e.date ?? "", st: e?.status?.type?.state ?? "pre", venue: m?.venue?.fullName ?? "", city: lugar(m?.venue), tv, poster: "", bouts: cs.length, main: p, sections: cs.length > 1 || p.a.id ? bloques(cs) : [] };
 }
-export function box(e: J): J {
-  const t = e?.strTimestamp ? e.strTimestamp + "Z" : `${e?.dateEvent}T${e?.strTime || "00:00:00"}Z`, m = /^(.*?)\s+vs\.?\s+(.*)$/i.exec(e?.strEvent ?? ""), f = (n: string) => ({ id: "", name: n, short: n, rec: "", country: "", flag: "", photo: "", win: false });
-  const st = /finish|FT|after/i.test(e?.strStatus ?? "") ? "post" : "pre";
-  return { id: "b" + e.idEvent, org: "BOX", name: e.strEvent ?? "", short: e.strEvent ?? "", date: t.replace(/ZZ$/, "Z"), first: t, st, venue: e.strVenue ?? "", city: [e.strCity, pais[e.strCountry] ?? e.strCountry].filter(Boolean).join(", "), tv: [], poster: e.strPoster || e.strThumb || "", bouts: m ? 1 : 0, main: m ? { id: "", date: t, weight: "", rounds: 0, st, a: f(m[1]), b: f(m[2]), live: null, result: null } : null, sections: [] };
+// «Zuffa Boxing 1 Walsh vs Ocampo», «Prime Video Boxing 17 Nasukawa vs Vargas» → el nombre de la función y los dos peleadores
+export function nombresBox(s: string): { serie: string; a: string; b: string } | null {
+  const m = /^(.*?)\s+vs\.?\s+(.*?)(?:\s+(?:I{1,3}|IV|V))?$/i.exec((s ?? "").trim()); if (!m) return null;
+  const p = /^(.*\b(?:Boxing|Fight Night|Night)\s*\d*)\s+(\S.*)$/i.exec(m[1]); return { serie: p ? p[1].trim() : "", a: (p ? p[2] : m[1]).trim(), b: m[2].trim() };
+}
+// Ficha de un boxeador, de la caja de datos de su artículo en Wikipedia. Solo se acepta si de verdad es él y es boxeador; si no, null y no se enseña récord.
+export function boxeador(w: J, nombre: string): J | null {
+  const p = w?.query?.pages?.[0], t: string = p?.revisions?.[0]?.slots?.main?.content ?? "", ll = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim();
+  const partes = ll(nombre).split(" ").filter((x) => x.length > 1), tit = ll(String(p?.title ?? "").replace(/\(.*?\)/g, "")); if (partes.length < 2 || !partes.every((x) => tit.split(" ").includes(x))) return null;
+  const c = t.search(/\{\{\s*Infobox[ _]*(boxer|martial artist)/i); if (c < 0) return null; const z = t.slice(c, c + 6000);
+  const campo = (k: string) => { const m = new RegExp(`\\|\\s*${k}\\s*=([^\\n]*)`, "i").exec(z); return m ? m[1].replace(/<ref[\s\S]*?(<\/ref>|\/>)/g, "").replace(/\{\{[^}]*\}\}/g, "").replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, "$1").trim() : ""; };
+  const num = (k: string) => { const m = /^\d+/.exec(campo(k)); return m ? +m[0] : null; }, g = num("wins"), total = num("total"); if (g == null || !total) return null;
+  const pe = num("losses") ?? 0, em = num("draws") ?? 0, nc = num("no[ _]contests?") ?? num("nc") ?? 0; if (g + pe + em + nc !== total) return null; // si las cuentas no cuadran, mejor nada
+  const zurdo = campo("stance"), lugar = campo("birth_place").split(",").pop()?.replace(/[.\]]/g, "").trim() ?? "", pp: Record<string, string> = { ...pais, England: "Inglaterra", UK: "Reino Unido", US: "Estados Unidos", "U S": "Estados Unidos", Denmark: "Dinamarca", Kazakhstan: "Kazajistán", Ukraine: "Ucrania", Philippines: "Filipinas", Cuba: "Cuba", "Puerto Rico": "Puerto Rico" };
+  // Si peleó en varias divisiones, la última de la lista es la actual
+  const pl = [...((/\|\s*weight\s*=([\s\S]{0,900}?)\n\s*\|\s*(?:height|reach|birth|nationality|stance|realname|nickname|total)\w*\s*=/i.exec(z)?.[1]) ?? campo("weight")).matchAll(/([a-z ]*weight)\b/gi)].map((m) => m[1].trim()).filter((x) => pesoBox(x)).pop() ?? "";
+  return { name: String(p.title).replace(/\s*\(.*?\)/, ""), rec: `${g}-${pe}` + (em ? `-${em}` : ""), ko: num("KO") ?? 0, stance: /southpaw/i.test(zurdo) ? "Zurdo" : /orthodox/i.test(zurdo) ? "Diestro" : "", weight: pesoBox(pl), country: pp[lugar.replace(/\s+/g, " ")] ?? (campo("birth_place").match(/U\.S\.|USA/) ? "Estados Unidos" : lugar), photo: p?.thumbnail?.source ?? "", src: "Wikipedia" };
+}
+const PB: Record<string, string> = { minimumweight: "Peso paja", "light flyweight": "Peso minimosca", flyweight: "Peso mosca", "super flyweight": "Peso supermosca", bantamweight: "Peso gallo", "super bantamweight": "Peso supergallo", featherweight: "Peso pluma", "super featherweight": "Peso superpluma", lightweight: "Peso ligero", "light welterweight": "Peso superligero", "super lightweight": "Peso superligero", welterweight: "Peso wélter", "light middleweight": "Peso superwélter", "super welterweight": "Peso superwélter", middleweight: "Peso mediano", "super middleweight": "Peso supermediano", "light heavyweight": "Peso semicompleto", cruiserweight: "Peso crucero", bridgerweight: "Peso bridger", heavyweight: "Peso completo" };
+export const pesoBox = (s: string) => PB[(s ?? "").toLowerCase().trim()] ?? "";
+export function box(e: J, fichas: Record<string, J> = {}): J {
+  const hora = !!e?.strTime && e.strTime !== "00:00:00", t = (hora && e?.strTimestamp ? e.strTimestamp : `${e?.dateEvent}T${hora ? e.strTime : "00:00:00"}`).replace(/Z?$/, "Z"), n = nombresBox(e?.strEvent);
+  const f = (x: string) => { const w = fichas[x]; return { id: "", name: w?.name ?? x, short: x, rec: w?.rec ?? "", ko: w?.ko ?? null, stance: w?.stance ?? "", country: w?.country ?? "", flag: "", photo: w?.photo ?? "", win: false }; };
+  const st = /finish|FT|after/i.test(e?.strStatus ?? "") ? "post" : "pre", wa = n && fichas[n.a]?.weight, wb = n && fichas[n.b]?.weight;
+  // timed=false: la fuente no trae la hora; se enseña solo el día («hora por confirmar»)
+  return { id: "b" + e.idEvent, org: "BOX", name: n ? `${n.a} vs. ${n.b}` : e.strEvent ?? "", short: n ? `${n.a} vs. ${n.b}` : e.strEvent ?? "", series: n?.serie ?? "", date: t, first: t, timed: hora, st, venue: e.strVenue ?? "", city: [e.strCity, pais[e.strCountry] ?? ({ "United Kingdom": "Reino Unido", "United States": "Estados Unidos", Denmark: "Dinamarca" } as Record<string, string>)[e.strCountry] ?? e.strCountry].filter(Boolean).join(", "), tv: [], poster: e.strPoster || e.strThumb || "", bouts: n ? 1 : 0, main: n ? { id: "", date: t, weight: wa && wa === wb ? wa : "", rounds: 0, st, a: f(n.a), b: f(n.b), live: null, result: null } : null, sections: [] };
 }
 // Tablero: en vivo primero, luego lo próximo por fecha, luego resultados de los últimos 30 días.
 export function tablero(ev: J[], ahora = Date.now()): J {

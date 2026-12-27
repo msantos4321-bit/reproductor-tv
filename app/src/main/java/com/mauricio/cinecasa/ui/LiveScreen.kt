@@ -35,6 +35,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.media3.common.Player
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -180,6 +181,7 @@ fun LiveScreen(sportsOnly: Boolean = false) {
         val listUi: @Composable (Modifier) -> Unit = { m ->
             Column(m) {
                 androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 8.dp)) {
+                    item("guia") { Pill("Guía", false, { preview.stop(); nav.state["guide_cat"] = cat; nav.go(Route.Guide) }, icon = Icons.Filled.CalendarMonth) }
                     items(cats.filter { (id, _) -> when (id) { FAVS -> favs.isNotEmpty(); RECENT -> recent.isNotEmpty(); ALLCH -> true; else -> (counts[id] ?: 0) > 0 } }, key = { it.first }) { (id, name) ->
                         Pill(name, cat == id, { cat = id; nav.state["${pre}_cat"] = id })
                     }
@@ -223,6 +225,7 @@ fun LiveScreen(sportsOnly: Boolean = false) {
         ) {
             item { Text(if (sportsOnly) "Canales de deportes" else "TV en vivo", color = C.Hi, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 10.dp, bottom = 10.dp)) }
             item {
+                ActionButton("Guía de programas", { preview.stop(); nav.state["guide_cat"] = cat; nav.go(Route.Guide) }, Modifier.fillMaxWidth().padding(bottom = 6.dp), icon = Icons.Filled.CalendarMonth)
                 ActionButton("Pantalla múltiple", { preview.stop(); nav.state.remove("mv_slots"); nav.go(Route.MultiView(list, focusedCh)) }, Modifier.fillMaxWidth().padding(bottom = 10.dp), icon = Icons.Filled.GridView)
             }
             items(cats, key = { it.first }) { (id, name) ->

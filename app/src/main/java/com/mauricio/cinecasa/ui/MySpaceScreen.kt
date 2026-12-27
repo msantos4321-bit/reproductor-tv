@@ -64,9 +64,6 @@ import com.mauricio.cinecasa.data.nowPlaying
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Para abrir una pelea guardada desde «Mi espacio» (la pantalla de Peleas lo llena; sin ella, se ofrece quitarla). */
-var openSavedFight: ((SavedFight, Nav) -> Unit)? = null
-
 private enum class SpaceTab(val label: String) { ALL("Todo"), SERIES("Series"), MOVIES("Películas"), CHANNELS("Canales"), SPORTS("Deportes y peleas") }
 
 /** Junta lo guardado con lo que se sabe del catálogo (género, duración, si ya se vio). */
@@ -353,7 +350,7 @@ fun MySpaceScreen() {
                         }
                         items(nextFights, key = { "f/${it.id}" }) { f ->
                             WideCard(f.title, listOf(f.org, fightWhen(f.whenMs)).filter { it.isNotBlank() }.joinToString(" · "), f.image,
-                                { openSavedFight?.invoke(f, nav) ?: run { dropFight = f } }, Modifier.rememberFocus(mem, "fight/${f.id}"), width = 220.dp,
+                                { nav.go(Route.FightCard(f.id)) }, Modifier.rememberFocus(mem, "fight/${f.id}"), width = 220.dp,
                                 onLongClick = { dropFight = f })
                         }
                     }
@@ -387,7 +384,12 @@ fun MySpaceScreen() {
 }
 
 private fun fightWhen(ms: Long): String =
-    if (ms <= 0) "" else java.text.SimpleDateFormat("EEE d MMM", java.util.Locale("es", "MX")).format(java.util.Date(ms))
+    if (ms <= 0) "" else {
+        // 23:59 = la fuente todavía no dice la hora
+        val cal = java.util.Calendar.getInstance().apply { timeInMillis = ms }
+        val noHour = cal.get(java.util.Calendar.HOUR_OF_DAY) == 23 && cal.get(java.util.Calendar.MINUTE) == 59
+        java.text.SimpleDateFormat("EEE d MMM", java.util.Locale("es", "MX")).format(java.util.Date(ms)) + if (noHour) "" else " · " + TextUtil.hhmm(ms)
+    }
 
 /** «Para seguir hoy»: lo último que veías o, si no hay, el primero que no has empezado. */
 @Composable
