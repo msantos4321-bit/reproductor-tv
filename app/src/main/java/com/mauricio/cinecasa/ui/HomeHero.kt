@@ -92,9 +92,10 @@ private fun infoRoute(t: Tile, c: Catalog): Route? = when (t) {
 @Composable
 private fun HeroButtons(t: Tile, c: Catalog) {
     val nav = LocalNav.current
+    val compact = LocalCompact.current
     Wrap(gap = 10.dp) {
         ActionButton(playLabel(t), { playTile(t, nav, c) }, icon = Icons.Filled.PlayArrow, primary = true)
-        infoRoute(t, c)?.let { r -> ActionButton("Más información", { nav.go(r) }, icon = Icons.Filled.Info) }
+        infoRoute(t, c)?.let { r -> ActionButton(if (compact) "Detalles" else "Más información", { nav.go(r) }, icon = Icons.Filled.Info) }
     }
 }
 
@@ -127,7 +128,7 @@ fun TvHero(tile: Tile?, hero: Hero?, c: Catalog) {
         MetaLine(hero.meta.filter { it.isNotBlank() }.take(3), rating = hero.rating)
         Spacer(Modifier.height(8.dp))
         Box(Modifier.height(60.dp)) {
-            Text(rememberSpanish(hero.plot), color = C.Mid, fontSize = 14.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, lineHeight = 20.sp)
+            Text(rememberSpanish(hero.plot).ifBlank { if (tile is Tile.P) "Sigue justo donde te quedaste." else "Sin reseña por ahora." }, color = C.Mid, fontSize = 14.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, lineHeight = 20.sp)
         }
         Spacer(Modifier.height(10.dp))
         HeroButtons(tile, c)

@@ -110,12 +110,15 @@ class Shots2Test {
     }
 
     @Test fun espacioTele() { llenar(); shoot("e1_espacio_tele", w = 888) { MySpaceScreen() } }
-    @Test fun espacioTeleCompleto() { llenar(); shoot("e2_espacio_tele_largo", w = 888, h = 1500) { MySpaceScreen() } }
+    @Config(sdk = [34], application = Application::class, qualifiers = "w1000dp-h2600dp-mdpi")
+    @Test fun espacioTeleCompleto() { llenar(); shoot("e2_espacio_tele_largo", w = 888, h = 2500) { MySpaceScreen() } }
     @Test fun espacioClaro() { llenar(); C.dark = false; shoot("e3_espacio_claro", w = 888) { MySpaceScreen() } }
+    @Config(sdk = [34], application = Application::class, qualifiers = "w360dp-h1500dp-mdpi")
     @Test fun espacioCelular() { llenar(); shoot("e4_espacio_celular", compact = true, w = 360, h = 1500) { MySpaceScreen() } }
     @Test fun espacioVacio() = shoot("e5_espacio_vacio", compact = true, w = 360, h = 640) { MySpaceScreen() }
     @Test fun inicioTele() { llenar(); shoot("i1_inicio_tele", w = 888) { HomeScreen() } }
     @Test fun inicioTeleClaro() { llenar(); C.dark = false; shoot("i2_inicio_claro", w = 888) { HomeScreen() } }
+    @Config(sdk = [34], application = Application::class, qualifiers = "w360dp-h740dp-mdpi")
     @Test fun inicioCelular() { llenar(); shoot("i3_inicio_celular", compact = true, w = 360, h = 740) { HomeScreen() } }
 
     @Test fun reproductorNuevo() = shoot("r1_reproductor", w = 960, h = 540) {

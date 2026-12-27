@@ -222,6 +222,13 @@ fun MySpaceScreen() {
         }
     }
 
+    @Composable
+    fun sortPill() {
+        Pill("Orden: ${sort.label}", false, {
+            sort = SpaceSort.entries[(sort.ordinal + 1) % SpaceSort.entries.size]; nav.state["space_sort"] = sort
+        }, Modifier.rememberFocus(mem, "sort"))
+    }
+
     fun blockItems(scope: androidx.compose.foundation.lazy.LazyListScope, title: String, rows: List<SpaceRow>) {
         if (rows.isEmpty()) return
         scope.item(key = "h_$title") {
@@ -282,17 +289,14 @@ fun MySpaceScreen() {
                             Modifier.rememberFocus(mem, "tab/${t.name}").then(if (t == tab) Modifier.focusRequester(tabFr) else Modifier)
                                 .then(if (t == tab && today == null && firstNew == null && !canPick) Modifier.focusRequester(firstFr) else Modifier))
                     }
+                    if (tab == SpaceTab.ALL || tab == SpaceTab.SERIES) item(key = "sort") { sortPill() }
                 }
-                if (tab == SpaceTab.ALL || tab == SpaceTab.SERIES || tab == SpaceTab.MOVIES) {
+                if (tab == SpaceTab.MOVIES) {
                     LazyRow(contentPadding = PaddingValues(horizontal = side, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (tab == SpaceTab.MOVIES) items(listOf(0 to "Cualquier duración", 89 to "Menos de 90 min", 120 to "Hasta 2 horas"), key = { it.first }) { (m, label) ->
+                        items(listOf(0 to "Cualquier duración", 89 to "Menos de 90 min", 120 to "Hasta 2 horas"), key = { it.first }) { (m, label) ->
                             Pill(label, maxMin == m, { maxMin = m; nav.state["space_min"] = m }, Modifier.rememberFocus(mem, "min/$m"))
                         }
-                        item(key = "sort") {
-                            Pill("Orden: ${sort.label}", false, {
-                                sort = SpaceSort.entries[(sort.ordinal + 1) % SpaceSort.entries.size]; nav.state["space_sort"] = sort
-                            }, Modifier.rememberFocus(mem, "sort"))
-                        }
+                        item(key = "sort") { sortPill() }
                     }
                 }
             }
@@ -434,7 +438,7 @@ private fun SpaceToday(
                 Spacer(Modifier.height(2.dp))
                 Wrap(gap = 10.dp) {
                     ActionButton(if (watching != null) "Continuar" else "Ver", { play() }, playModifier, icon = Icons.Filled.PlayArrow, primary = true)
-                    ActionButton("Información", { info() }, icon = Icons.Filled.Info)
+                    ActionButton(if (compact) "Detalles" else "Información", { info() }, icon = Icons.Filled.Info)
                     if (canPick) ActionButton("Elige por mí", onPick, icon = Icons.Filled.Casino)
                 }
             }
@@ -480,7 +484,7 @@ fun PickCard(p: SpaceItem, onOpen: () -> Unit, onOther: () -> Unit, onClose: () 
             Box(Modifier.width(96.dp).height(144.dp).clip(RoundedCornerShape(8.dp)).background(C.Panel2)) { Img(p.image, Modifier.fillMaxSize()) }
             Spacer(Modifier.width(16.dp))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(p.title, color = C.Hi, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Text(p.title, color = C.Hi, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 4, overflow = TextOverflow.Ellipsis)
                 Text(
                     listOf(if (p.kind == "series") "Serie" else "Película", p.genre.takeIf { it != MySpace.OTHER }.orEmpty(), TextUtil.duration(p.minutes * 60), stars(p.rating))
                         .filter { it.isNotBlank() }.joinToString(" · "), color = C.Mid, fontSize = 14.sp,
