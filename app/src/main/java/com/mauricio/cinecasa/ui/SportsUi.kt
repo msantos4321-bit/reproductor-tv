@@ -389,7 +389,9 @@ private data class SRow(val id: String, val title: String, val events: List<SpEv
 fun SportsScreen() {
     val nav = LocalNav.current
     val c by Repo.catalog.collectAsState()
-    val board = rememberBoard()
+    // UFC vive en «Peleas»: aquí no se repite (lo seguido por el perfil no se borra)
+    val all = rememberBoard()
+    val board = remember(all) { all.copy(events = all.events.filter { it.lg != "ufc" }) }
     val teams by Teams.list.collectAsState()
     val sportsCats = remember(c) { SportsCats.ids(c) }
     var filter by remember { mutableStateOf((nav.state["sp_filter"] as? String) ?: F_ALL) }
@@ -483,6 +485,7 @@ fun SportsScreen() {
                 items(filters, key = { it.first }) { (k, t) ->
                     Pill(t, filter == k, { filter = k; nav.state["sp_filter"] = k }, Modifier.rememberFocus(mem, "f:$k").then(if (k == F_ALL) Modifier.focusRequester(firstFr) else Modifier))
                 }
+                item("fights") { Pill("UFC y box", false, { nav.go(Route.Fights) }) }
                 item("add") { Pill("Elegir equipos", false, { picker = true }, icon = Icons.Filled.Add) }
             }
         }

@@ -74,6 +74,7 @@ object Library {
             _progress.value = emptyMap(); _myList.value = emptyList(); _watched.value = emptySet()
             _favChannels.value = emptyList(); _recentChannels.value = emptyList()
             Teams.load(null, null)
+            SavedFights.load(null)
             return
         }
         _progress.value = try {
@@ -88,6 +89,7 @@ object Library {
         _favChannels.value = intList("favch")
         _recentChannels.value = intList("recentch")
         Teams.load(p.getString("teams", "[]"), p.getString("nospoil", "[]"))
+        SavedFights.load(p.getString("fights", "[]"))
     }
 
     /** La primera vez, lo que ya tenías guardado (antes de los perfiles) pasa a tu perfil principal. */
@@ -114,12 +116,18 @@ object Library {
         emit("recentch", "list", JSONObject().put("ids", JSONArray(_recentChannels.value)))
         Teams.list.value.forEach { f -> with(Teams) { emit("team", f.key, f.toJson()) } }
         Teams.noSpoil.value.forEach { emit("nospoil", it, JSONObject().put("on", true)) }
+        SavedFights.list.value.forEach { f -> with(SavedFights) { emit("fight", f.id, f.toJson()) } }
     }
 
     // ---------- Equipos (deportes) ----------
     internal fun teamChanged(key: String, data: JSONObject?) {
         sp?.edit()?.putString("teams", Teams.dump())?.apply()
         emit("team", key, data, data == null)
+    }
+
+    internal fun fightChanged(key: String, data: JSONObject?) {
+        sp?.edit()?.putString("fights", SavedFights.dump())?.apply()
+        emit("fight", key, data, data == null)
     }
 
     internal fun noSpoilChanged(key: String, on: Boolean) {
@@ -143,6 +151,7 @@ object Library {
     /** [next] = el episodio que sigue: al terminar uno, «Continuar viendo» ofrece ese. */
     fun saveProgress(item: PlayItem, pos: Long, dur: Long, next: PlayItem? = null) {
         if (item.kind == "rec") { Recorder.savePos(item.id, pos, dur); return }
+        if (item.kind == "catchup") return // un programa pasado de la guía no es «Continuar viendo»
         if (dur <= 0 || pos < 0) return
         val finished = pos >= dur * 0.92 || dur - pos < 90_000 && dur > 10 * 60_000
         val m = _progress.value.toMutableMap()
@@ -284,6 +293,10 @@ object Library {
             "team", "nospoil" -> {
                 Teams.applyRemote(kind, key, data, deleted)
                 sp?.edit()?.putString("teams", Teams.dump())?.putString("nospoil", Teams.dumpNo())?.apply()
+            }
+            "fight" -> {
+                SavedFights.applyRemote(key, data, deleted)
+                sp?.edit()?.putString("fights", SavedFights.dump())?.apply()
             }
             "recentch" -> {
                 val a = data?.optJSONArray("ids") ?: return

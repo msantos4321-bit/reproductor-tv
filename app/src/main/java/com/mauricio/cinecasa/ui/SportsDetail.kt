@@ -304,7 +304,7 @@ fun RecordEventDialog(ev: SpEvent, candidates: List<Channel>, c: Catalog, sports
                         scheduled = r.start > System.currentTimeMillis() + 20_000
                         done = if (r.start <= System.currentTimeMillis() + 20_000) "Ya está grabando. Puedes verlo desde el inicio en Descargas → Grabaciones."
                         else if (!exact) pendingText(r)
-                        else "Listo. Se grabará ${whenLabel(r.start)} en ${k.name}. Cuando llegues, lo encuentras en Descargas → Grabaciones (o en Deportes, en las opciones del partido)."
+                        else "Listo. Se grabará ${whenLabel(r.start)} en ${k.name}. Cuando llegues, lo encuentras en Descargas → Grabaciones (o en ${if (ev.sp == "mma") "Peleas, en su cartelera" else "Deportes, en las opciones del partido"})."
                     }, Modifier.focusRequester(fr), primary = true, icon = Icons.Filled.FiberManualRecord)
                     ActionButton("Cancelar", onDone)
                 }
@@ -613,7 +613,7 @@ fun TeamPickerDialog(onDone: () -> Unit) {
             Text("Mis equipos", color = C.Hi, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text("Elige los equipos que sigues. Te avisamos cuando jueguen y verás sus partidos, tabla, lesionados y noticias.", color = C.Mid, fontSize = 13.sp)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(Sports.leagues, key = { it.k }) { l ->
+                items(Sports.leagues.filter { it.k != "ufc" }, key = { it.k }) { l ->
                     Pill(l.short, lg == l.k, { lg = l.k }, if (l.k == "lmp") Modifier.focusRequester(fr) else Modifier)
                 }
             }
