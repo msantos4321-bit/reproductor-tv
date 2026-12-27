@@ -57,10 +57,10 @@ class LiveRetry {
 
     /** Cuánto esperar (ms) antes del siguiente intento; null = ya no insistir. */
     fun next(cut: LiveCut): Long? {
+        steady = 0
         val max = when (cut) { LiveCut.SIGNAL -> 6; LiveCut.BUSY -> 4; LiveCut.OTHER -> 2 }
         if (tries >= max) return null
         tries++
-        steady = 0
         // Si este formato ya se estaba viendo, el corte no es culpa del formato
         if (!(played && cut == LiveCut.SIGNAL)) format++
         played = false

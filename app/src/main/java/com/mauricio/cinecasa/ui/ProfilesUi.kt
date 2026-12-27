@@ -162,7 +162,7 @@ fun ProfilePicker(onManage: () -> Unit) {
                 ProfileTile(Profiles.GUEST) { Profiles.select(Profiles.GUEST) }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(horizontal = 12.dp)) {
-                Pill(if (keep) "Recordar en este aparato: sí" else "Recordar en este aparato: no", keep, { keep = !keep })
+                Pill(if (keep) "Recordar en este aparato: sí" else "Recordar en este aparato: no", keep, { keep = !keep }, Modifier.align(Alignment.CenterVertically))
                 ActionButton("Entrar con PIN", { privatePin = true }, icon = Icons.Filled.Lock)
                 ActionButton("Administrar perfiles", onManage, icon = Icons.Filled.Edit)
             }

@@ -73,7 +73,12 @@ class ShotsTest {
 
     private val nav = Nav({}, {}, { _, _, _ -> }, { _, _ -> }, { FocusMemory() }, HashMap())
 
-    private fun idle(ms: Long) = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(ms))
+    private fun idle(ms: Long) {
+        // Entre una prueba y otra Compose se queda con el reloj de la primera y no se entera de lo que llega
+        // de otros hilos: aquí se le avisa a mano (en un aparato lo hace solo)
+        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(ms))
+    }
 
     /** Dibuja la vista en una imagen (sin esperar a que terminen las animaciones). */
     private fun draw(v: android.view.View, w: Int, h: Int): Bitmap {
@@ -91,7 +96,7 @@ class ShotsTest {
         }
         idle(1500)
         // Deja terminar lo que llega de internet o de la memoria (fichas de equipos)
-        repeat(waitRounds) { Thread.sleep(700); idle(400) }
+        repeat(waitRounds) { Thread.sleep(700); idle(400); idle(100) }
         save(draw(act.window.decorView, w, h), name)
     }
 
@@ -162,7 +167,7 @@ class ShotsTest {
             }
         }
         idle(1500)
-        Thread.sleep(500); idle(400) // los canales se buscan fuera del hilo principal
+        repeat(2) { Thread.sleep(400); idle(400) }; idle(100) // los canales se buscan fuera del hilo principal
         val d = org.robolectric.shadows.ShadowDialog.getLatestDialog() ?: return
         val v = d.window!!.decorView
         save(draw(v, v.width, v.height), "7_opciones_partido")

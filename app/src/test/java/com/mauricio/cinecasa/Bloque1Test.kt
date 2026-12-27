@@ -284,7 +284,7 @@ class Bloque1Test {
     }
 
     @Test fun alPararseAntesGuardaElMotivo() {
-        val f = java.io.File.createTempFile("g", ".ts").apply { writeBytes(ByteArray(2_500_000)) }
+        val f = java.io.File.createTempFile("grab", ".ts").apply { writeBytes(ByteArray(2_500_000)) }
         val now = System.currentTimeMillis()
         val r = Recorder.Rec(1, 1, "Canal", "Partido", now - 3600_000, now + 3600_000, Recorder.RECORDING, f.path)
         Recorder.debugSet(listOf(r))
