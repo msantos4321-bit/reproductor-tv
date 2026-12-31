@@ -1,0 +1,55 @@
+name: Humo en Android virtual
+# Solo prueba: instala la versión de los clientes con datos inventados, la actualiza encima y la usa. No publica nada.
+on:
+  push:
+    branches: [humo]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  humo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { nombre: celular-14, img: "system-images;android-34;google_apis;x86_64", dev: pixel_6, tv: 0 }
+          - { nombre: tele-14, img: "system-images;android-34;android-tv;x86", dev: tv_1080p, tv: 1 }
+          - { nombre: viejo-7, img: "system-images;android-25;google_apis;x86", dev: pixel, tv: 0 }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bajar las dos versiones
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          cd humo
+          gh release download v1.0.62 -R ${{ github.repository }} -p CineCasa.apk -O vieja.apk
+          gh run download $(cat corrida.txt) -R ${{ github.repository }} -n CineCasa -D n && mv n/CineCasa.apk nueva.apk
+          ls -l *.apk
+      - name: Preparar
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          sudo apt-get update -q >/dev/null; sudo apt-get install -yq ffmpeg dnsmasq-base python3-pil fonts-dejavu-core >/dev/null
+          sudo mkdir -p /home/claude/rokusim && sudo chmod -R 777 /home/claude
+          ffmpeg -loglevel error -f lavfi -i testsrc2=size=1280x720:rate=30 -f lavfi -i sine=440 -t 120 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac -movflags +faststart /tmp/cine.mp4
+          ffmpeg -loglevel error -i /tmp/cine.mp4 -c copy -bsf:v h264_mp4toannexb -f mpegts /tmp/vivo.ts
+          # La nube real queda bloqueada: la prueba no toca datos de clientes
+          sudo dnsmasq --port=5353 --listen-address=127.0.0.1 --bind-interfaces --no-resolv --server=8.8.8.8 --address=/supabase.co/ 
+          S="$ANDROID_HOME/cmdline-tools/latest/bin"
+          yes | "$S/sdkmanager" --licenses >/dev/null || true
+          "$S/sdkmanager" --install platform-tools emulator "${{ matrix.img }}" >/dev/null
+          echo no | "$S/avdmanager" create avd -n p -k "${{ matrix.img }}" -d ${{ matrix.dev }} --force
+      - name: Probar
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          sudo iptables -t nat -A OUTPUT -p udp -d 9.9.9.9 --dport 53 -j DNAT --to 127.0.0.1:5353; sudo sysctl -qw net.ipv4.conf.all.route_localnet=1
+          cd humo; (python3 servidor.py > srv.log 2>&1 &)
+          (emulator -avd p -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 -dns-server 9.9.9.9 > emu.log 2>&1 &)
+          timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 3; done'
+          sleep 25; adb shell settings put global window_animation_scale 0; adb shell input keyevent 82
+          adb shell "ping -c1 -W2 wnwecaapchcfhcljsvli.supabase.co" 2>&1 | head -2
+          bash humo.sh ${{ matrix.tv }}; R=$?; tail -3 srv.log; cp /home/claude/rokusim/mock.log salida/ ; exit $R
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "humo-${{ matrix.nombre }}", path: humo/salida }
