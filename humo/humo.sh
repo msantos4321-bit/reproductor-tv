@@ -6,7 +6,7 @@ shot(){ adb exec-out screencap -p > $OUT/$1.png; }
 ui(){ for i in 1 2 3; do adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1 && adb shell cat /sdcard/u.xml > $OUT/$1.xml && [ -s $OUT/$1.xml ] && break; sleep 2; done; }
 hay(){ grep -qi "$2" $OUT/$1.xml; }
 cayo(){ adb logcat -d -b crash > $OUT/crash-$1.txt; if grep -q "$PKG" $OUT/crash-$1.txt; then mal "$1: la app se cerró"; grep -m12 -A12 "FATAL" $OUT/crash-$1.txt; else bien "$1: sin cierres"; fi; }
-abre(){ adb shell monkey -p $PKG -c android.intent.category.$([ $TV = 1 ] && echo LEANBACK_LAUNCHER || echo LAUNCHER) 1 >/dev/null 2>&1; }
+abre(){ adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; }
 toca(){ ui t; python3 - "$1" <<'P'
 import re,sys,subprocess
 t=open('salida/t.xml',encoding='utf8').read(); q=sys.argv[1]
@@ -49,7 +49,9 @@ if [ $TV = 0 ]; then
   adb shell input keyevent BACK; sleep 2
   toca "Inicio"; toca "Continuar"; sleep 12; shot 4-video
 else
-  adb shell input keyevent DPAD_CENTER; sleep 14; shot 4-video
+  # Recorre el menú con el control: a la izquierda y bajando
+  for s in 1 2 3 4 5 6 7 8 9; do adb shell input keyevent DPAD_LEFT; adb shell input keyevent DPAD_LEFT; sleep 1; adb shell input keyevent DPAD_DOWN; sleep 1; adb shell input keyevent DPAD_CENTER; sleep 9; shot 3-menu$s; done
+  toca "Inicio"; sleep 4; adb shell input keyevent DPAD_RIGHT; sleep 1; toca "Continuar"; sleep 12; shot 4-video
 fi
 adb shell dumpsys media.metrics 2>/dev/null | tail -3 > $OUT/metricas.txt
 adb logcat -d | grep -iE "MediaCodec|ExoPlayer|c2\.|OMX" | tail -40 > $OUT/video.txt

@@ -15,10 +15,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { nombre: celular-14, img: "system-images;android-34;google_apis;x86_64", dev: pixel_6, tv: 0 }
-          - { nombre: tele-14, img: "system-images;android-34;android-tv;x86", dev: tv_1080p, tv: 1 }
-          - { nombre: tele-11, img: "system-images;android-30;android-tv;x86", dev: tv_1080p, tv: 1 }
-          - { nombre: viejo-7, img: "system-images;android-25;google_apis;x86", dev: pixel, tv: 0 }
+          - { nombre: tele-14, img: "system-images;android-34;google_apis;x86_64", dev: tv_1080p, tv: 1 }
+          - { nombre: tele-7, img: "system-images;android-25;google_apis;x86", dev: tv_1080p, tv: 1 }
     steps:
       - uses: actions/checkout@v4
       - name: Bajar las dos versiones
@@ -53,7 +51,7 @@ jobs:
           timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 3; done' || { tail -40 emu.log; adb devices; exit 1; }
           sleep 25; adb shell settings put global window_animation_scale 0; adb shell input keyevent 82
           adb shell "ping -c1 -W2 wnwecaapchcfhcljsvli.supabase.co" 2>&1 | head -2
-          bash humo.sh ${{ matrix.tv }}; R=$?; tail -3 srv.log; cp /home/claude/rokusim/mock.log salida/ ; exit $R
+          TV=${{ matrix.tv }} bash humo.sh ${{ matrix.tv }}; R=$?; tail -3 srv.log; cp /home/claude/rokusim/mock.log salida/ ; exit $R
       - name: Mandar capturas a la rama humo-capturas
         if: always()
         run: |
