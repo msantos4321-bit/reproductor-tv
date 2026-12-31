@@ -10,7 +10,14 @@ sub playerInit()
     m.seekTo = invalid
     m.nextOn = false
     m.nextCancel = false
+    m.nextHold = false
     m.lastPlay = invalid
+    m.lastPos = 0
+    m.holdKey = ""
+    m.held = false
+    m.seekN = 0
+    m.seekDir = 0
+    m.video.notificationInterval = 1
 end sub
 
 sub osdBuild()
@@ -20,9 +27,9 @@ sub osdBuild()
     g = m.osd
     m.bar = g.createChild("Group")
     tRect(m.bar, 0, 760, 1920, 320, "0x000000B8")
-    m.oTitle = tLabel(m.bar, 96, 800, 1400, 40, T.txt, "", true)
+    m.oTitle = tLabel(m.bar, 96, 800, 800, 40, T.txt, "", true)
     m.oSub = tLabel(m.bar, 96, 856, 1400, 28, T.txt2, "")
-    m.oState = tLabel(m.bar, 1500, 800, 324, 32, T.txt, "", true)
+    m.oState = tLabel(m.bar, 924, 804, 900, 32, T.acento, "", true)
     m.oState.horizAlign = "right"
     m.oTrack = tRect(m.bar, 96, 924, 1728, 10, "0xFFFFFF55")
     m.oFill = tRect(m.bar, 96, 924, 0, 10, T.acento)
@@ -57,33 +64,29 @@ sub osdBuild()
     m.seekTimer = g.createChild("Timer")
     m.seekTimer.duration = 0.8
     m.seekTimer.observeField("fire", "onSeekApply")
-    m.nextTimer = g.createChild("Timer")
-    m.nextTimer.duration = 1
-    m.nextTimer.repeat = true
-    m.nextTimer.observeField("fire", "onNextTick")
+    m.holdTimer = g.createChild("Timer")
+    m.holdTimer.observeField("fire", "onSeekHold")
 end sub
 
 ' Guarda los canales de esa lista para cambiar con Arriba y Abajo mientras se ve
 sub playLiveFrom(parent as object, idx as integer)
-    list = []
-    want = idx
-    idx = 0
-    for i = 0 to parent.getChildCount() - 1
-        n = parent.getChild(i)
-        if n.kind = "live" then
-            if i = want then idx = list.Count()
-            num = ""
-            if n.hasField("num") then num = n.num
-            list.Push({ title: n.title, xid: n.xid, num: num })
-        end if
-    end for
-    if list.Count() = 0 then return
-    m.live = { list: list, idx: idx, fmt: 0, tries: 0 }
+    ' se guarda la lista tal cual (no se copia): puede tener miles de canales
+    c = parent.getChild(idx)
+    if c = invalid or c.kind <> "live" then return
+    m.live = { node: parent, idx: idx, fmt: 0, tries: 0 }
     playLiveNow()
 end sub
 
+' el canal que se está viendo
+function liveCh() as object
+    c = m.live.node.getChild(m.live.idx)
+    num = ""
+    if c.hasField("num") then num = c.num
+    return { title: c.title, xid: c.xid, num: num }
+end function
+
 sub playLiveNow()
-    ch = m.live.list[m.live.idx]
+    ch = liveCh()
     exts = ["m3u8", "ts"]
     formats = ["hls", "ts"]
     k = m.live.fmt mod 2
@@ -100,8 +103,11 @@ sub playLiveNow()
 end sub
 
 sub liveStep(d as integer)
-    n = m.live.list.Count()
-    m.live.idx = (m.live.idx + d + n) mod n
+    n = m.live.node.getChildCount()
+    for i = 1 to n
+        m.live.idx = (m.live.idx + d + n) mod n
+        if m.live.node.getChild(m.live.idx).kind = "live" then exit for
+    end for
     m.live.tries = 0
     playLiveNow()
 end sub
@@ -127,6 +133,9 @@ sub play(title as string, subtitle as string, url as string, format as string, l
     m.seekTimer.control = "stop"
     nextHide()
     m.nextCancel = false
+    m.nextHold = false
+    m.lastPos = startSec
+    seekReset()
     m.oTitle.text = title
     m.oSub.text = subtitle
     m.video.content = c
@@ -170,14 +179,15 @@ sub paintBar()
     if m.seekTo <> invalid then
         d = Int(m.seekTo - m.video.position)
         if d >= 0 then st = "Adelantar " + reloj(d) else st = "Regresar " + reloj(-d)
+        st = st + "   ·   va a " + reloj(m.seekTo)
     end if
     m.oState.text = st
-    m.oHint.text = "OK: pausa   ·   Izquierda y derecha: saltar 10 segundos   ·   Abajo: audio y subtítulos"
+    m.oHint.text = "OK: pausa   ·   Izquierda y derecha: 10 s (mantén para ir más rápido)   ·   Abajo: audio y subtítulos"
 end sub
 
 sub showBanner()
     if m.live = invalid then return
-    ch = m.live.list[m.live.idx]
+    ch = liveCh()
     m.bNum.text = ch.num
     m.bName.text = ch.title
     x = epgNow(ch.xid)
@@ -199,12 +209,22 @@ sub onOsdHide()
     m.ban.visible = false
 end sub
 
-sub seekBy(secs as integer)
+' Un toque = 10 s. Repetido o mantenido acelera: 10 s, 30 s, 1 min, 5 min.
+sub seekStep(dir as integer)
+    if m.seekTo = invalid or dir <> m.seekDir then m.seekN = 0
+    m.seekDir = dir
+    m.seekN = m.seekN + 1
+    n = m.seekN
+    if m.holdKey = "fastforward" or m.holdKey = "rewind" then n = n + 3
+    paso = 10
+    if n > 3 then paso = 30
+    if n > 6 then paso = 60
+    if n > 10 then paso = 300
     dur = m.video.duration
     desde = m.seekTo
     if desde = invalid then desde = m.video.position
     if desde = invalid then desde = 0
-    t = desde + secs
+    t = desde + paso * dir
     if t < 0 then t = 0
     if dur <> invalid and dur > 0 and t > dur - 5 then t = dur - 5
     m.seekTo = t
@@ -213,10 +233,67 @@ sub seekBy(secs as integer)
     m.seekTimer.control = "start"
 end sub
 
+sub seekPress(dir as integer, key as string)
+    m.holdTimer.control = "stop"
+    m.holdKey = key
+    m.held = false
+    m.holdN = 0
+    seekStep(dir)
+    m.holdTimer.duration = 0.5
+    m.holdTimer.repeat = false
+    m.holdTimer.control = "start"
+end sub
+
+sub onSeekHold()
+    m.holdN = m.holdN + 1
+    if m.holdKey = "" or not m.video.visible then
+        m.holdTimer.control = "stop"
+        return
+    end if
+    m.held = true
+    seekStep(m.seekDir)
+    m.seekTimer.control = "stop"
+    ' tope por si la tele nunca avisa que se soltó
+    if m.holdN >= 40 then
+        onSeekApply()
+    else if m.holdN = 1 then
+        m.holdTimer.control = "stop"
+        m.holdTimer.duration = 0.3
+        m.holdTimer.repeat = true
+        m.holdTimer.control = "start"
+    end if
+end sub
+
+sub playerRelease(key as string)
+    if key <> m.holdKey or m.holdKey = "" then return
+    m.holdKey = ""
+    m.holdTimer.control = "stop"
+    if m.held then
+        onSeekApply()   ' soltó después de mantener: se va de una vez
+    else
+        m.seekTimer.control = "stop"
+        m.seekTimer.control = "start"
+    end if
+end sub
+
+sub seekReset()
+    m.seekTo = invalid
+    m.seekN = 0
+    m.holdKey = ""
+    m.held = false
+    if m.osdBuilt then
+        m.holdTimer.control = "stop"
+        m.seekTimer.control = "stop"
+    end if
+end sub
+
 sub onSeekApply()
     if m.seekTo = invalid or not m.video.visible then return
     m.video.seek = m.seekTo
-    m.seekTo = invalid
+    dur = m.video.duration
+    if dur <> invalid and dur > 0 and dur - m.seekTo <= 30 then m.nextHold = true
+    m.lastPos = m.seekTo
+    seekReset()
     showBar()
 end sub
 
@@ -231,41 +308,46 @@ end sub
 
 sub onVideoPos()
     if not m.video.visible or m.live <> invalid then return
+    ps = m.video.position
+    if ps <> invalid and ps > 0 then m.lastPos = ps
     if m.bar.visible then paintBar()
     mt = m.playMeta
-    if mt = invalid or mt.kind <> "episode" or m.nextOn or m.nextCancel or rget("autoNext") = "0" then return
+    if mt = invalid or mt.kind <> "episode" then return
     dur = m.video.duration
-    ps = m.video.position
     if dur = invalid or dur < 120 or ps = invalid then return
-    if dur - ps <= 30 and dur - ps > 0 then nextShow()
+    falta = dur - ps
+    if falta > 30 then
+        if m.seekTo = invalid then m.nextHold = false
+        if m.nextOn then nextHide()
+        return
+    end if
+    if m.nextCancel or m.nextHold or m.seekTo <> invalid or rget("autoNext") = "0" then return
+    ' solo corta los créditos si vio el aviso y no tocó nada
+    if m.nextOn then
+        if falta <= 20 then
+            playNext()
+        else
+            m.nxTitle.text = "Siguiente episodio en " + Str(Int(falta - 20) + 1).Trim()
+        end if
+    else if falta > 20 then
+        nextShow(Int(falta - 20) + 1)
+    end if
 end sub
 
-sub nextShow()
+sub nextShow(seg as integer)
     f = followingEpisode(Str(m.playMeta.id).Trim())
     if f = invalid then return
     m.nextOn = true
-    m.nextN = 10
     t = Str2(f.ep.title)
     m.nxName.text = "T" + f.season + " E" + Str2(f.ep.episode_num) + " · " + t
-    m.nxTitle.text = "Siguiente episodio en 10"
+    m.nxTitle.text = "Siguiente episodio en " + Str(seg).Trim()
     m.bar.visible = false
     m.nx.visible = true
-    m.nextTimer.control = "start"
 end sub
 
 sub nextHide()
     m.nextOn = false
-    if m.osdBuilt then
-        m.nx.visible = false
-        m.nextTimer.control = "stop"
-    end if
-end sub
-
-sub onNextTick()
-    if not m.nextOn or m.video.state = "paused" then return
-    m.nextN = m.nextN - 1
-    m.nxTitle.text = "Siguiente episodio en " + Str(m.nextN).Trim()
-    if m.nextN <= 0 then playNext()
+    if m.osdBuilt then m.nx.visible = false
 end sub
 
 sub playNext()
@@ -327,8 +409,7 @@ sub stopVideo()
     sheetClose(false)
     if m.osdBuilt then
         m.osdTimer.control = "stop"
-        m.seekTimer.control = "stop"
-        m.seekTo = invalid
+        seekReset()
         nextHide()
         m.wait.active = false
         m.osd.visible = false
@@ -364,6 +445,8 @@ sub onVideoState()
     end if
     if s = "error" then
         last = m.lastPlay
+        ' «Reintentar» sigue donde se cortó
+        if last <> invalid and not last.live and m.lastPos > 5 then last.start = Int(m.lastPos)
         back = m.returnFocus
         stopVideo()
         m.errPlay = last
@@ -451,6 +534,11 @@ function playerKey(key as string) as boolean
             return true
         end if
     end if
+    ' tocó algo: ya no se le cortan los créditos
+    if m.live = invalid then
+        m.nextHold = true
+        nextHide()
+    end if
     if key = "back" then
         m.live = invalid
         stopVideo()
@@ -463,13 +551,20 @@ function playerKey(key as string) as boolean
             liveStep(-1)
         else if key = "OK" then
             showBanner()
+            spMiniShow()
+        else if key = "play" then
+            togglePause()
         end if
     else if key = "OK" or key = "play" then
         togglePause()
-    else if key = "left" or key = "rewind" or key = "replay" then
-        seekBy(-10)
-    else if key = "right" or key = "fastforward" then
-        seekBy(10)
+    else if key = "left" or key = "replay" then
+        seekPress(-1, key)
+    else if key = "rewind" then
+        seekPress(-1, key)
+    else if key = "right" then
+        seekPress(1, key)
+    else if key = "fastforward" then
+        seekPress(1, key)
     else if key = "down" then
         openTracks()
     else if key = "up" then

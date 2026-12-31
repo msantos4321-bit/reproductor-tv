@@ -5,6 +5,9 @@ sub init()
     m.chips = []
     m.first = 0
     m.top.observeField("focusedChild", "paint")
+    m.dir = ""
+    m.hold = m.top.createChild("Timer")
+    m.hold.observeField("fire", "onHold")
 end sub
 
 sub build()
@@ -33,6 +36,11 @@ sub build()
     if i >= m.chips.Count() then i = 0
     m.top.index = i
     m.first = 0
+    paint()
+end sub
+
+sub onJump()
+    m.top.index = m.top.jump
     paint()
 end sub
 
@@ -68,26 +76,54 @@ sub paint()
     end for
 end sub
 
+function move(d as integer) as boolean
+    i = m.top.index + d
+    if i < 0 or i >= m.chips.Count() then return false
+    m.top.index = i
+    paint()
+    m.top.focusedChip = i
+    return true
+end function
+
+' tecla mantenida: corre sola hasta soltarla
+sub onHold()
+    d = 1
+    if m.dir = "left" then d = -1
+    if m.dir = "" or not m.top.hasFocus() or not move(d) then
+        holdStop()
+        return
+    end if
+    if m.hold.duration > 0.2 then
+        m.hold.control = "stop"
+        m.hold.duration = 0.12
+        m.hold.repeat = true
+        m.hold.control = "start"
+    end if
+end sub
+
+sub holdStop()
+    m.dir = ""
+    m.hold.control = "stop"
+end sub
+
 function onKeyEvent(key as string, press as boolean) as boolean
-    if not press or m.chips.Count() = 0 then return false
-    i = m.top.index
-    if key = "right" then
-        if i < m.chips.Count() - 1 then
-            m.top.index = i + 1
-            paint()
-            m.top.focusedChip = m.top.index
-        end if
-        return true
-    else if key = "left" then
-        if i > 0 then
-            m.top.index = i - 1
-            paint()
-            m.top.focusedChip = m.top.index
-            return true
-        end if
+    if not press then
+        if key = m.dir then holdStop()
         return false
+    end if
+    holdStop()
+    if m.chips.Count() = 0 then return false
+    if key = "right" or key = "left" then
+        d = 1
+        if key = "left" then d = -1
+        if not move(d) then return key = "right"
+        m.dir = key
+        m.hold.duration = 0.5
+        m.hold.repeat = false
+        m.hold.control = "start"
+        return true
     else if key = "OK" then
-        m.top.chosen = i
+        m.top.chosen = m.top.index
         return true
     end if
     return false

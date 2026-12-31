@@ -55,6 +55,11 @@ end sub
 
 sub searchStart()
     m.sBase = api("")
+    if m.sTask <> invalid then
+        m.sTask.unobserveField("results")
+        m.sTask.unobserveField("status")
+        m.sTask.control = "STOP"
+    end if
     m.sTask = CreateObject("roSGNode", "SearchTask")
     m.sTask.base = m.sBase
     m.sTask.observeField("results", "onSearchResults")
@@ -69,7 +74,8 @@ sub onSearchRetry()
     onKbText()
 end sub
 
-sub onSearchStatus()
+sub onSearchStatus(ev as object)
+    if m.sTask = invalid or not ev.getRoSGNode().isSameNode(m.sTask) then return
     if m.sTask.status = "loading" then
         m.sHint.text = "Preparando la búsqueda (solo la primera vez)…"
     else if m.sTask.status = "error" then
@@ -107,7 +113,8 @@ sub onKbText()
     m.sTask.query = q
 end sub
 
-sub onSearchResults()
+sub onSearchResults(ev as object)
+    if m.sTask = invalid or not ev.getRoSGNode().isSameNode(m.sTask) then return
     r = m.sTask.results
     if r = invalid or r.q <> m.kb.text or Len(r.q.Trim()) < 2 then return
     root = CreateObject("roSGNode", "ContentNode")

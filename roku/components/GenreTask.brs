@@ -42,7 +42,16 @@ sub genreMain()
     out.SetModeCaseSensitive()
     series = invalid
     movies = 0
+    nuevos = 0
     for each it in m.top.items
+        ' se avisa de a poco, para que las filas se vayan acomodando
+        if nuevos >= 8 then
+            m.top.res = out
+            out = {}
+            out.SetModeCaseSensitive()
+            nuevos = 0
+        end if
+        nuevos = nuevos + 1
         k = it.kind + ":" + it.id
         if it.kind = "series" then
             if series = invalid then

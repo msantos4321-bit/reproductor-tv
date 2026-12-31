@@ -6,8 +6,7 @@ sub spaceBuildOnce()
     m.built.space = true
     T = m.T
     g = m.pgSpace
-    m.genres = {}
-    m.genAsked = {}
+    genInit()
     m.spHead = g.createChild("Group")
     m.meAv = tPoster(m.spHead, 240, 50, 64, 64, "pkg:/images/circ.png")
     m.meIni = tLabel(m.spHead, 240, 50, 64, 32, T.oscuro, "", true)
@@ -75,7 +74,7 @@ sub spaceOpen()
 end sub
 
 sub spaceFocus()
-    if m.spEmpty.state <> invalid and m.spEmpty.state.Count() > 0 then
+    if m.spEmpty.state <> invalid and m.spEmpty.state.Count() > 0 and m.spEmpty.hasButton then
         m.spEmpty.setFocus(true)
     else if m.meRows.content <> invalid and m.meRows.content.getChildCount() > 0 and (m.spWasRows = true or m.feat.visible = false or m.ftBtns.items.Count() = 0) then
         m.meRows.setFocus(true)
@@ -94,19 +93,12 @@ end sub
 sub spaceNeedFavs()
     if m.lib.favch.Count() = 0 or m.favAsked then return
     m.favAsked = true
-    req("chsp", api("get_live_streams"), { parse: true, nodes: "live" })
+    req("chsp", api("get_live_streams"), { parse: true, nodes: "live", keep: m.lib.favch, favs: m.lib.favch, limit: 24 })
 end sub
 
 sub onSpaceChannels(r as object)
     if r.ok <> true then return
-    keep = []
-    for i = 0 to r.node.getChildCount() - 1
-        c = r.node.getChild(i)
-        if m.lib.favch[c.xid] = true then keep.Push(c)
-        if keep.Count() >= 24 then exit for
-    end for
-    m.favNode = CreateObject("roSGNode", "ContentNode")
-    if keep.Count() > 0 then m.favNode.appendChildren(keep)
+    m.favNode = r.node
     if m.section = "espacio" and m.pgSpace.visible and m.mode = "home" then
         spaceBuild()
         epgNeed(m.favNode, 0, 11, false)
@@ -117,12 +109,41 @@ sub spaceBoard()
     if m.teams.Count() > 0 then spaceBuild()
 end sub
 
-sub spaceNeedGenres(list as object)
+' Géneros ya sabidos de este proveedor y esta cuenta (guardados en la tele)
+sub genInit()
+    m.genres = {}
+    m.genAsked = {}
+    m.genTasks = []
+    s = ParseJson("{""g"":{}}")
+    t = rget("gen")
+    if t <> "" then s = ParseJson(t)
+    if type(s) = "roAssociativeArray" and s.q = m.server + "|" + m.user and type(s.g) = "roAssociativeArray" then
+        for each k in s.g
+            m.genres[k] = { genre: s.g[k], plot: "", back: "", cached: true }
+        end for
+    end if
+end sub
+
+sub genSave()
+    g = {}
+    g.SetModeCaseSensitive()
+    n = 0
+    for each k in m.genres
+        if n >= 160 then exit for
+        g[k] = m.genres[k].genre
+        n = n + 1
+    end for
+    rset("gen", FormatJson({ q: m.server + "|" + m.user, g: g }))
+end sub
+
+' Solo se pide lo que falta (force: también lo guardado, para traer la sinopsis)
+sub spaceNeedGenres(list as object, force = false as boolean)
     items = []
     for each s in list
         kind = Str2(s.kind) : id = Str2(s.id)
         k = kind + ":" + id
-        if m.genres[k] = invalid and not m.genAsked.DoesExist(k) then
+        x = m.genres[k]
+        if (x = invalid or (force and x.cached = true)) and not m.genAsked.DoesExist(k) then
             m.genAsked[k] = true
             items.Push({ kind: kind, id: id })
         end if
@@ -132,16 +153,17 @@ sub spaceNeedGenres(list as object)
     t.base = api("")
     t.items = items
     t.observeField("res", "onGenres")
-    m.genTasks = t
+    m.genTasks.Push(t)   ' se guardan todas: ninguna se pierde
     t.control = "RUN"
 end sub
 
 sub onGenres(e as object)
     r = e.getData()
-    if r = invalid then return
+    if r = invalid or m.genres = invalid then return
     for each k in r
         m.genres[k] = r[k]
     end for
+    genSave()
     if m.section = "espacio" and m.pgSpace.visible and m.mode = "home" then spaceBuild()
 end sub
 
@@ -198,6 +220,7 @@ end sub
 
 sub spaceBuild()
     spaceBuildOnce()
+    if m.genres = invalid then genInit()
     T = m.T
     nm = m.profName
     m.meName.text = "Mi espacio"
@@ -410,8 +433,9 @@ sub featPaint()
     if x <> invalid then
         plot = x.plot
         if x.genre <> "Otros" then meta = joinMeta([meta, x.genre])
-    else
-        if it.kind <> "episode" then spaceNeedGenres([{ kind: it.kind, id: it.xid }]) else spaceNeedGenres([{ kind: "series", id: it.sid }])
+    end if
+    if x = invalid or x.cached = true then
+        if it.kind <> "episode" then spaceNeedGenres([{ kind: it.kind, id: it.xid }], true) else spaceNeedGenres([{ kind: "series", id: it.sid }], true)
     end if
     m.ftMeta.text = meta
     m.ftPlot.text = plot

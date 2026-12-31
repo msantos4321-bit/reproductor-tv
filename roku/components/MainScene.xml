@@ -87,42 +87,42 @@
 
       <!-- Deportes: portada del partido enfocado, filtros y marcadores -->
       <Group id="pgSports" visible="false">
-        <Label id="spKicker" translation="[240,54]" width="1584" height="34" color="0x4C9BFFFF">
+        <Poster translation="[240,40]" width="1584" height="262" uri="pkg:/images/round.9.png" blendColor="0x2C2C2EFF" />
+        <Label id="spKicker" translation="[272,56]" width="1520" height="34" color="0x4C9BFFFF">
           <Font role="font" uri="font:BoldSystemFontFile" size="26" />
         </Label>
-        <Label id="spTitle" translation="[240,100]" width="760" wrap="true" maxLines="2" color="0xFFFFFFFF">
+        <Label id="spTitle" translation="[272,104]" width="760" wrap="true" maxLines="2" color="0xFFFFFFFF">
           <Font role="font" uri="font:BoldSystemFontFile" size="54" />
         </Label>
-        <TeamLogo id="spLgA" translation="[240,96]" size="72" />
-        <Label id="spNA" translation="[332,96]" width="520" height="72" vertAlign="center" color="0xFFFFFFFF">
+        <TeamLogo id="spLgA" translation="[272,100]" size="72" />
+        <Label id="spNA" translation="[364,100]" width="520" height="72" vertAlign="center" color="0xFFFFFFFF">
           <Font role="font" uri="font:BoldSystemFontFile" size="40" />
         </Label>
-        <Label id="spSA" translation="[830,90]" width="150" height="84" horizAlign="right" vertAlign="center" color="0xFFFFFFFF">
+        <Label id="spSA" translation="[862,94]" width="150" height="84" horizAlign="right" vertAlign="center" color="0xFFFFFFFF">
           <Font role="font" uri="font:BoldSystemFontFile" size="60" />
         </Label>
-        <TeamLogo id="spLgH" translation="[240,184]" size="72" />
-        <Label id="spNH" translation="[332,184]" width="520" height="72" vertAlign="center" color="0xFFFFFFFF">
+        <TeamLogo id="spLgH" translation="[272,180]" size="72" />
+        <Label id="spNH" translation="[364,180]" width="520" height="72" vertAlign="center" color="0xFFFFFFFF">
           <Font role="font" uri="font:BoldSystemFontFile" size="40" />
         </Label>
-        <Label id="spSH" translation="[830,178]" width="150" height="84" horizAlign="right" vertAlign="center" color="0xFFFFFFFF">
+        <Label id="spSH" translation="[862,174]" width="150" height="84" horizAlign="right" vertAlign="center" color="0xFFFFFFFF">
           <Font role="font" uri="font:BoldSystemFontFile" size="60" />
         </Label>
-        <Label id="spMeta1" translation="[1040,100]" width="784" wrap="true" maxLines="2" color="0xAEAEB2FF" lineSpacing="4">
+        <Label id="spMeta1" translation="[1060,104]" width="732" wrap="true" maxLines="2" color="0xAEAEB2FF" lineSpacing="4">
           <Font role="font" uri="font:SystemFontFile" size="28" />
         </Label>
-        <Label id="spMeta2" translation="[1040,188]" width="784" wrap="true" maxLines="3" color="0xAEAEB2FF" lineSpacing="4">
+        <Label id="spMeta2" translation="[1060,184]" width="732" wrap="true" maxLines="3" color="0xAEAEB2FF" lineSpacing="4">
           <Font role="font" uri="font:SystemFontFile" size="24" />
         </Label>
-        <Label id="spHint" translation="[240,290]" width="1584" color="0xAEAEB2FF">
+        <Label id="spHint" translation="[272,258]" width="770" color="0xAEAEB2FF">
           <Font role="font" uri="font:SystemFontFile" size="24" />
         </Label>
-        <LabelList id="spFilters" focusBitmapUri="pkg:/images/round.9.png" focusBitmapBlendColor="0xF5F5F7FF" vertFocusAnimationStyle="floatingFocus" translation="[232,350]" itemSize="[300,54]" itemSpacing="[0,4]" numRows="12"
-          color="0xAEAEB2FF" focusedColor="0x1C1C1EFF" font="font:SmallSystemFont" focusedFont="font:SmallBoldSystemFont" />
-        <RowList id="spRows" translation="[580,346]" itemComponentName="ScoreItem" numRows="3"
-          itemSize="[1244,250]" rowItemSize="[[380,190]]" rowItemSpacing="[[20,0]]" itemSpacing="[0,20]"
+        <ChipBar id="spFilters" translation="[240,316]" maxW="1584" />
+        <RowList id="spRows" translation="[240,388]" itemComponentName="ScoreItem" numRows="3"
+          itemSize="[1584,250]" rowItemSize="[[380,190]]" rowItemSpacing="[[20,0]]" itemSpacing="[0,20]"
           showRowLabel="[true]" rowLabelOffset="[[0,12]]" rowLabelColor="0xFFFFFFFF" rowLabelFont="font:SmallBoldSystemFont"
           rowFocusAnimationStyle="floatingFocus" focusBitmapUri="pkg:/images/focus.9.png" drawFocusFeedbackOnTop="true" />
-        <Label id="spMsg" translation="[590,380]" width="1230" wrap="true" maxLines="6" color="0xAEAEB2FF" lineSpacing="6">
+        <Label id="spMsg" horizAlign="center" translation="[240,460]" width="1584" wrap="true" maxLines="6" color="0xAEAEB2FF" lineSpacing="6">
           <Font role="font" uri="font:SystemFontFile" size="30" />
         </Label>
       </Group>

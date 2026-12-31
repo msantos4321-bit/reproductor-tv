@@ -3,7 +3,7 @@
   <interface>
     <field id="base" type="string" />
     <field id="items" type="array" />
-    <field id="res" type="assocarray" />
+    <field id="res" type="assocarray" alwaysNotify="true" />
   </interface>
   <script type="text/brightscript" uri="Generos.brs" />
   <script type="text/brightscript" uri="GenreTask.brs" />

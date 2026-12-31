@@ -9,10 +9,11 @@ Se prueba la app de Roku sin tele real, con el simulador `brs-node` (npm) y un s
 
 Teclas válidas: up down left right ok back options play (una tecla desconocida detiene el guion).
 
-Guiones: `pasos-capturas.txt` (12 pantallas), `pasos-recorrido.txt`, `pasos-reproductor.txt`, `pasos-estados.txt`.
+Guiones: `pasos-capturas.txt` (12 pantallas), `pasos-recorrido.txt`, `pasos-reproductor.txt`, `pasos-estados.txt`, `pasos-criticos*.txt` (casos del crítico), `pasos-cuenta.txt` (con `SIN_DATOS=1`: prueba gratis y QR), `pasos-sincroniza.txt`.
+Teclas al azar 5 minutos (falla si la app se cierra): `./build_test.sh && python3 azar.py 300 1`.
 `SIN_DATOS=1 python3 drive.py ...` arranca como tele recién instalada (activación y prueba gratis).
 
-Modos del servidor (`/tmp/mockmode`): vacio, error, largo, miles, sinred, sinperfil.
+Modos del servidor (`/tmp/mockmode`): vacio, error, largo, miles, sinred, sinperfil, lento, sininfo, sinseries, aprobar.
 
 Peleas: `python3 peleas_test.py` compara `PeleasLib.brs` con lo que da `transforma.ts` (debe decir TODO BIEN).
 `python3 imagenes.py` regenera las imágenes de la interfaz.

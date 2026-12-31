@@ -179,6 +179,7 @@ PROFILES = [
 ]
 LIB = [{"scope": "p1", "kind": "team", "key": "nfl:3", "deleted": False, "data": {"lg": "nfl", "id": "3", "n": "Bears", "full": "Chicago Bears", "ab": "CHI", "logo": f"{B}/logo/CHI.png", "col": "0b1c3a"}}]
 PUTS = []
+SYNC = {}   # lo que la tele sube con cc_put se le devuelve con cc_get
 STATE = {"board": 0}
 AQUI = __file__.rsplit("/", 1)[0]
 # Escenario: se cambia en caliente escribiendo en /tmp/mockmode: (nada) | vacio | error | largo | miles
@@ -276,6 +277,8 @@ def libreria():
     for c in (103, 101, 104):
         add("favch", str(c), {"f": True})
     add("watched", "7011", {"w": True})
+    if modo() == "sinseries":
+        out = [x for x in out if x["data"] and x["data"].get("kind") != "series" and not x["key"].startswith(("series:", "episode:"))]
     return out
 
 
@@ -388,6 +391,10 @@ class H(BaseHTTPRequestHandler):
             if m == "error":
                 return self.send({"error": "x"}, 500)
             c = q.get("category_id")
+            if m == "lento" and a in ("get_vod_streams", "get_series", "get_live_streams"):
+                time.sleep(7)
+            if m == "sininfo" and a in ("get_vod_info", "get_series_info"):
+                return self.send([])
             if a == "get_live_categories":
                 return self.send(CATS)
             if a == "get_vod_categories" or a == "get_series_categories":
@@ -433,14 +440,30 @@ class H(BaseHTTPRequestHandler):
             sc = body.get("p_scopes", [])
             if "_" in sc:
                 return self.send([] if modo() == "sinperfil" else PROFILES)
-            return self.send(libreria() if "p1" in sc else [])
+            out = [x for x in libreria() if (x["scope"], x["kind"], x["key"]) not in SYNC] if "p1" in sc else []
+            out += [x for x in SYNC.values() if x["scope"] in sc and not x.get("deleted")]
+            return self.send(out)
         if fn == "cc_put":
             PUTS.extend(body.get("p_items", []))
+            for it in body.get("p_items", []):
+                SYNC[(it.get("scope"), it.get("kind"), it.get("key"))] = it
             for it in body.get("p_items", []):
                 LOG.write("PUT " + json.dumps(it) + "\n"); LOG.flush()
             return self.send(True)
         if fn in ("cc_pair_new2", "cc_pair_new"):
             return self.send("123456")
+        if fn == "cc_lic_help":
+            return self.send({"help_phone": "6640000000", "seller": "Vendedor de prueba"})
+        if fn == "cc_trial_auto":
+            return self.send({"result": "ok", "code": "CC-PRUE-BA01"})
+        # emparejar por QR: se aprueba poniendo el modo «aprobar»
+        prov = {"server": "http://127.0.0.1:8099", "user": "demo", "pass": "demo"}
+        if fn in ("cc_pair_get2", "cc_pair_get"):
+            return self.send(dict(prov, status="ok") if modo() == "aprobar" else {"status": "wait"})
+        if fn == "cc_pair_request":
+            return self.send(True)
+        if fn == "cc_pair_poll":
+            return self.send(dict(prov, hh="HH", hs="SS", lic="CC-TEST-0001") if modo() == "aprobar" else None)
         return self.send(None)
 
 

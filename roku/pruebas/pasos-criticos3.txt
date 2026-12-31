@@ -1,0 +1,14 @@
+# 6: Atras en la ayuda del vendedor no cierra la app
+w 2
+k ok
+w 4
+k left down*8 ok
+w 3
+k down*7
+w 1
+k ok
+w 4
+s h6-ayuda
+k back
+w 2
+s h6-atras

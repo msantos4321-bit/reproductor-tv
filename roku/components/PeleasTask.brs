@@ -40,8 +40,8 @@ function getText(url as string) as string
     return msg.GetString()
 end function
 
-' Récords de los próximos 10 eventos, de uno en uno; lo ya resumido se guarda 7 días
-function fichasBox(eventos as object, now as integer) as object
+'--- récords de box: primero lo guardado (7 días); lo que falta se pide después, de uno en uno
+function fichasGuardadas(eventos as object, now as integer) as object
     reg = CreateObject("roRegistrySection", "cinecasabox")
     memo = invalid
     if reg.Exists("f") then memo = ParseJson(reg.Read("f"))
@@ -60,7 +60,7 @@ function fichasBox(eventos as object, now as integer) as object
     fichas = {}
     fichas.SetModeCaseSensitive()
     usados = []
-    pedidos = 0
+    faltan = []
     for i = 0 to prox.Count() - 1
         if i >= 10 then exit for
         n = plNombresBox(spS(prox[i].e.strEvent))
@@ -69,32 +69,55 @@ function fichasBox(eventos as object, now as integer) as object
                 ' solo con nombre y apellido
                 if Instr(1, nombre, " ") > 0 then
                     x = have[nombre]
-                    if x = invalid and pedidos < 20 then
-                        pedidos = pedidos + 1
-                        body = getText("https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&generator=search&gsrlimit=1&gsrsearch=" + (nombre + " boxer").EncodeUriComponent() + "&prop=revisions%7Cpageimages&rvprop=content&rvslots=main&rvsection=0&piprop=thumbnail&pithumbsize=400")
-                        if body <> "" then
-                            d = ParseJson(body)
-                            if d <> invalid then x = { "n": nombre, "at": now, "f": plBoxeador(d, nombre) }
-                        end if
-                    end if
                     if x <> invalid then
                         usados.Push(x)
                         if x.f <> invalid then fichas[nombre] = x.f
+                    else if faltan.Count() < 20 then
+                        faltan.Push(nombre)
                     end if
                 end if
             end for
         end if
     end for
-    ' el registro de la tele es chico (16 KB en total): se guarda lo justo
-    out = FormatJson(usados)
-    while Len(out) > 5000 and usados.Count() > 0
-        usados.Pop()
-        out = FormatJson(usados)
+    return { fichas: fichas, usados: usados, faltan: faltan }
+end function
+
+function pideFicha(nombre as string, now as integer) as dynamic
+    body = getText("https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&generator=search&gsrlimit=1&gsrsearch=" + (nombre + " boxer").EncodeUriComponent() + "&prop=revisions%7Cpageimages&rvprop=content&rvslots=main&rvsection=0&piprop=thumbnail&pithumbsize=400")
+    if body = "" then return invalid
+    d = ParseJson(body)
+    if d = invalid then return invalid
+    return { "n": nombre, "at": now, "f": plBoxeador(d, nombre) }
+end function
+
+sub guardaFichas(usados as object)
+    ' el registro de la tele es chico: se guarda lo justo
+    lista = []
+    lista.Append(usados)
+    out = FormatJson(lista)
+    while Len(out) > 5000 and lista.Count() > 0
+        lista.Pop()
+        out = FormatJson(lista)
     end while
+    reg = CreateObject("roRegistrySection", "cinecasabox")
     reg.Write("f", out)
     reg.Flush()
-    return fichas
-end function
+end sub
+
+sub entrega(ev as object, full as object, boxEv as object, fichas as object, now as integer, parcial as boolean, fin as boolean)
+    todos = []
+    todos.Append(ev)
+    all = {}
+    all.SetModeCaseSensitive()
+    for each k in full
+        all[k] = full[k]
+    end for
+    for each o in leeBox(boxEv, fichas)
+        todos.Push(o)
+        all[o.id] = o
+    end for
+    m.top.res = { ok: true, at: now, board: plTablero(todos, now), events: all, parcial: parcial, fin: fin }
+end sub
 
 function leeBox(eventos as object, fichas as object) as object
     out = []
@@ -163,13 +186,29 @@ sub peleasMain()
         end if
     end while
     if good = 0 then
-        m.top.res = { ok: false, at: now }
+        m.top.res = { ok: false, at: now, fin: true }
         return
     end if
-    fichas = fichasBox(boxEv, now)
-    for each o in leeBox(boxEv, fichas)
-        ev.Push(o)
-        full[o.id] = o
+    ' lo que ya hay se pinta de inmediato; los récords que faltan van llegando
+    parcial = good < urls.Count()
+    g = fichasGuardadas(boxEv, now)
+    entrega(ev, full, boxEv, g.fichas, now, parcial, g.faltan.Count() = 0)
+    if g.faltan.Count() = 0 then return
+    nuevos = 0
+    for i = 0 to g.faltan.Count() - 1
+        x = pideFicha(g.faltan[i], now)
+        if x <> invalid then
+            g.usados.Push(x)
+            if x.f <> invalid then
+                g.fichas[x.n] = x.f
+                nuevos = nuevos + 1
+            end if
+        end if
+        if nuevos >= 4 and i < g.faltan.Count() - 1 then
+            entrega(ev, full, boxEv, g.fichas, now, parcial, false)
+            nuevos = 0
+        end if
     end for
-    m.top.res = { ok: true, at: now, board: plTablero(ev, now), events: full, parcial: good < urls.Count() }
+    guardaFichas(g.usados)
+    entrega(ev, full, boxEv, g.fichas, now, parcial, true)
 end sub

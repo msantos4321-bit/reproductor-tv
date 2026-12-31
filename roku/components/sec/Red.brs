@@ -55,6 +55,7 @@ sub req(id as string, url as string, opts as object)
     r.Append(opts)
     t.request = r
     t.observeField("response", "onResponse")
+    if r.chunk = true then t.observeField("more", "onMore")
     m.tasks[id] = t
     t.control = "RUN"
 end sub
@@ -64,6 +65,10 @@ sub onResponse(e as object)
     id = r.id
     data = r.data
     if data = invalid and r.body <> invalid and r.body <> "" then data = ParseJson(r.body)
+    if Left(id, 3) = "ch:" and m.tasks[id] <> invalid and r.node <> invalid then
+        ' puede seguir mandando canales: se guarda junto con su lista
+        m.moreTasks[id] = { t: m.tasks[id], node: r.node }
+    end if
     m.tasks.Delete(id)
     if Left(id, 3) = "sp:" then
         spOnResponse(id, r.code, data)
@@ -91,6 +96,8 @@ sub onResponse(e as object)
         onHeroInfo(Mid(id, 7), data)
     else if Left(id, 5) = "cats:" then
         onCats(Mid(id, 6), r.code, data)
+    else if Left(id, 4) = "mas:" then
+        onMoreItems(Mid(id, 5), r)
     else if Left(id, 6) = "items:" then
         onItems(Mid(id, 7), r)
     else if id = "lcats" then
@@ -112,6 +119,18 @@ sub onResponse(e as object)
     end if
 end sub
 
+' el resto de una lista larga de canales
+sub onMore(e as object)
+    t = e.getRoSGNode()
+    for each id in m.moreTasks
+        x = m.moreTasks[id]
+        if x.t.isSameNode(t) then
+            x.node.appendChildren(e.getData().getChildren(-1, 0))
+            return
+        end if
+    end for
+end sub
+
 ' ---------------- utilidades ----------------
 function nowMs() as longinteger
     s& = CreateObject("roDateTime").AsSeconds()
@@ -124,6 +143,43 @@ function mins(ms as dynamic) as string
     mm = Int((s - h * 3600) / 60)
     if h > 0 then return Str(h).Trim() + " h " + Str(mm).Trim() + " min"
     return Str(mm).Trim() + " min"
+end function
+
+' «01:52:00», «112 min» o «112» → «1 h 52 min»
+function durTxt(v as dynamic) as string
+    s = Str2(v).Trim()
+    if s = "" then return ""
+    min = 0
+    if Instr(1, s, ":") > 0 then
+        p = s.Split(":")
+        if p.Count() = 3 then
+            min = p[0].ToInt() * 60 + p[1].ToInt()
+        else
+            min = p[0].ToInt()
+        end if
+    else
+        min = s.ToInt()
+    end if
+    if min <= 0 then return ""
+    if min < 60 then return Str(min).Trim() + " min"
+    out = Str(min \ 60).Trim() + " h"
+    if min mod 60 > 0 then out = out + " " + Str(min mod 60).Trim() + " min"
+    return out
+end function
+
+' todos los géneros del proveedor en español, sin repetir (máximo 3)
+function genTxt(v as dynamic) as string
+    s = Str2(v)
+    if s = "" then return ""
+    out = [] : visto = {}
+    for each parte in CreateObject("roRegex", "\s*[,/|;]\s*", "").Split(s)
+        g = generoNorm(parte)
+        if g <> "Otros" and visto[g] = invalid and out.Count() < 3 then
+            visto[g] = true
+            out.Push(g)
+        end if
+    end for
+    return out.Join(", ")
 end function
 
 ' 4:05 o 1:02:33

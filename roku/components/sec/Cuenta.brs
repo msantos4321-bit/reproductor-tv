@@ -252,6 +252,10 @@ sub onLaunchArgs()
 end sub
 
 sub showForm(title as string, text as string, items as object, mode as string)
+    if m.video.visible then
+        m.live = invalid
+        stopVideo()
+    end if
     m.mode = mode
     if m.brand <> invalid then m.brand.visible = true
     m.sub.visible = true
@@ -666,7 +670,7 @@ sub onActivate(body as string)
     if r = "ok" then
         m.code = m.pendingCode : rset("code", m.code) : markOk()
         m.vsrvAsked = false
-        start()
+        if not m.video.visible then start()   ' si está viendo algo, no se le mueve
     else if r <> "full" and r <> "blocked" and m.mode <> "activation" and m.mode <> "login" then
         ' venía de la revisión o del celular: muestra la pantalla de activación con el motivo
         showActivation("No se pudo activar esta tele (" + r + "). Revisa tu internet o pide ayuda a tu vendedor.")

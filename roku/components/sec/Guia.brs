@@ -15,6 +15,7 @@ sub guideBuild()
     m.gdBar.observeField("chosen", "onGuideChip")
     m.gdGrid = g.createChild("Group")
     m.gdState = invalid
+    m.gdRows = invalid
     m.guideState = g.createChild("StateView")
     m.guideState.translation = [712, 480]
     m.guideState.w = 640
@@ -42,7 +43,7 @@ sub guideOpen()
     m.gRow = 0
     m.gTop = 0
     m.gdNode = invalid
-    tVaciar(m.gdGrid)
+    m.gdGrid.visible = false
     m.gdTitle.text = "" : m.gdTime.text = "" : m.gdDesc.text = ""
     if m.liveCats = invalid then
         m.gdBar.items = []
@@ -74,7 +75,7 @@ sub guideLoad()
         return
     end if
     m.gdNode = invalid
-    tVaciar(m.gdGrid)
+    m.gdGrid.visible = false
     m.gdTitle.text = "" : m.gdTime.text = "" : m.gdDesc.text = ""
     m.guideState.state = { load: "Cargando canales…" }
     chRequest(cat)
@@ -85,13 +86,13 @@ sub guideShow(node as dynamic)
     m.gRow = 0
     m.gTop = 0
     if node = invalid then
-        tVaciar(m.gdGrid)
+        m.gdGrid.visible = false
         m.guideState.state = { title: "No se pudieron cargar los canales", text: "Tu proveedor no contestó.", button: "Reintentar" }
         if liveWaiting(m.pgGuide) then m.guideState.setFocus(true)
         return
     end if
     if node.getChildCount() = 0 then
-        tVaciar(m.gdGrid)
+        m.gdGrid.visible = false
         m.gdTitle.text = "" : m.gdTime.text = "" : m.gdDesc.text = ""
         m.guideState.state = { icon: "tv", title: "No hay canales aquí", text: "Elige otra categoría arriba." }
         return
@@ -154,13 +155,52 @@ function hueco(id as string, t as integer) as object
     return { s: a, e: z }
 end function
 
+' La rejilla se arma una sola vez; después solo se cambian textos, lugares y colores
+sub guideNodes()
+    if m.gdRows <> invalid then return
+    th = m.T
+    g = m.gdGrid
+    m.gdHeads = []
+    for i = 0 to 3
+        x = 570 + i * 30 * (1254 / 120.0)
+        m.gdHeads.Push(tLabel(g, x + 8, 244, 200, 24, th.txt2, "", true))
+        tRect(g, x, 242, 2, 30, th.supAlta)
+    end for
+    m.gdRows = []
+    for r = 0 to 6
+        rg = g.createChild("Group")
+        rg.translation = [0, 280 + r * 106]
+        o = { g: rg, cells: [] }
+        o.bg = tPanel(rg, 240, 0, 322, 100, th.sup)
+        o.num = tLabel(rg, 246, 0, 66, 24, th.txt2, "")
+        o.num.height = 100 : o.num.vertAlign = "center" : o.num.horizAlign = "center"
+        o.logo = tPoster(rg, 316, 22, 74, 56, "")
+        o.name = tParrafo(rg, 398, 0, 158, 24, th.txt, 2)
+        o.name.height = 100 : o.name.vertAlign = "center" : o.name.lineSpacing = 0
+        m.gdRows.Push(o)
+    end for
+    m.gdLine = tRect(g, 0, 272, 4, 0, th.vivo)
+end sub
+
+' la celda k del renglón (se crea la primera vez que hace falta)
+function guideCell(o as object, k as integer) as object
+    while o.cells.Count() <= k
+        c = { g: o.g.createChild("Group") }
+        c.bg = tPanel(c.g, 0, 0, 10, 100, m.T.sup)
+        c.t = tLabel(c.g, 12, 14, 10, 24, m.T.txt, "", true)
+        c.h = tLabel(c.g, 12, 56, 10, 24, m.T.txt, "")
+        o.cells.Push(c)
+    end while
+    return o.cells[k]
+end function
+
 sub guideDraw()
     if m.section <> "guia" or not m.pgGuide.visible or m.gdNode = invalid then return
     n = m.gdNode.getChildCount()
     if n = 0 then return
     th = m.T
-    g = m.gdGrid
-    tVaciar(g)
+    guideNodes()
+    m.gdGrid.visible = true
     now = nowSec()
     if m.gCur < now then m.gCur = now
     if m.gT + 7200 <= now then m.gT = now - (now mod 1800)
@@ -171,79 +211,93 @@ sub guideDraw()
     X = 570 : W = 1254
     ppm = W / 120.0
     for i = 0 to 3
-        t = m.gT + i * 1800
-        tLabel(g, X + i * 30 * ppm + 8, 244, 200, 24, th.txt2, spHHMM(t), true)
-        tRect(g, X + i * 30 * ppm, 242, 2, 30, th.supAlta)
+        m.gdHeads[i].text = spHHMM(m.gT + i * 1800)
     end for
     foco = m.gdArea.hasFocus()
     for r = 0 to ROWS - 1
+        o = m.gdRows[r]
         idx = m.gTop + r
-        if idx >= n then exit for
-        c = m.gdNode.getChild(idx)
-        y = 280 + r * 106
-        sel = (idx = m.gRow)
-        if sel then tPanel(g, 240, y, 322, 100, th.supAlta) else tPanel(g, 240, y, 322, 100, th.sup)
-        num = tLabel(g, 246, y, 66, 24, th.txt2, c.num)
-        num.height = 100 : num.vertAlign = "center" : num.horizAlign = "center"
-        nameX = 316
-        if Left(c.logo, 4) = "http" then
-            tPoster(g, 316, y + 22, 74, 56, c.logo)
-            nameX = 398
+        o.g.visible = (idx < n)
+        if idx < n then
+            c = m.gdNode.getChild(idx)
+            sel = (idx = m.gRow)
+            if sel then o.bg.blendColor = th.supAlta else o.bg.blendColor = th.sup
+            o.num.text = c.num
+            hasLogo = (Left(c.logo, 4) = "http")
+            o.logo.visible = hasLogo
+            if hasLogo and o.logo.uri <> c.logo then o.logo.uri = c.logo
+            nameX = 316
+            if hasLogo then nameX = 398
+            o.name.translation = [nameX, 0]
+            o.name.width = 556 - nameX
+            o.name.text = c.title
+            t = m.gT
+            k = 0
+            while t < m.gT + 7200 and k < 24
+                p = progAt(c.xid, t)
+                title = ""
+                if p <> invalid then
+                    s = p.s : e = p.e : title = p.t
+                else
+                    h = hueco(c.xid, t)
+                    s = h.s : e = h.e
+                    ' junta los huecos seguidos
+                    while e < m.gT + 7200 and progAt(c.xid, e) = invalid
+                        e = hueco(c.xid, e).e
+                    end while
+                    if m.epg[c.xid] = invalid then title = "Cargando…" else title = "Sin información"
+                end if
+                a = s
+                if a < m.gT then a = m.gT
+                z = e
+                if z > m.gT + 7200 then z = m.gT + 7200
+                cx = X + (a - m.gT) / 60.0 * ppm
+                cw = (z - a) / 60.0 * ppm - 4
+                esFoco = sel and m.gCur >= s and m.gCur < e
+                if cw > 2 then
+                    col = th.sup
+                    if s <= now and e > now then col = th.supAlta
+                    txtCol = th.txt
+                    if p = invalid then txtCol = th.txt2
+                    if esFoco and foco then
+                        col = th.foco : txtCol = th.oscuro
+                    else if esFoco then
+                        col = th.acento : txtCol = th.oscuro
+                    end if
+                    q = guideCell(o, k)
+                    k = k + 1
+                    q.g.visible = true
+                    q.g.translation = [cx, 0]
+                    q.bg.width = cw
+                    q.bg.blendColor = col
+                    q.t.visible = (cw >= 70)
+                    if cw >= 70 then
+                        q.t.width = cw - 24
+                        q.t.color = txtCol
+                        q.t.text = title
+                    end if
+                    q.h.visible = (cw >= 230 and p <> invalid)
+                    if q.h.visible then
+                        q.h.width = cw - 24
+                        q.h.color = txtCol
+                        q.h.text = spHHMM(s) + " a " + spHHMM(e)
+                    end if
+                end if
+                if esFoco then guideInfo(c, p, s, e)
+                t = e
+            end while
+            for j = k to o.cells.Count() - 1
+                o.cells[j].g.visible = false
+            end for
         end if
-        l = tParrafo(g, nameX, y, 556 - nameX, 24, th.txt, 2)
-        l.height = 100 : l.vertAlign = "center" : l.lineSpacing = 0
-        l.text = c.title
-        ' celdas
-        t = m.gT
-        guard = 0
-        while t < m.gT + 7200 and guard < 24
-            guard = guard + 1
-            p = progAt(c.xid, t)
-            title = ""
-            if p <> invalid then
-                s = p.s : e = p.e : title = p.t
-            else
-                h = hueco(c.xid, t)
-                s = h.s : e = h.e
-                ' junta los huecos seguidos
-                while e < m.gT + 7200 and progAt(c.xid, e) = invalid
-                    e = hueco(c.xid, e).e
-                end while
-                if m.epg[c.xid] = invalid then title = "Cargando…" else title = "Sin información"
-            end if
-            a = s
-            if a < m.gT then a = m.gT
-            z = e
-            if z > m.gT + 7200 then z = m.gT + 7200
-            cx = X + (a - m.gT) / 60.0 * ppm
-            cw = (z - a) / 60.0 * ppm - 4
-            esFoco = sel and m.gCur >= s and m.gCur < e
-            if cw > 2 then
-                col = th.sup
-                if s <= now and e > now then col = th.supAlta
-                txtCol = th.txt
-                if p = invalid then txtCol = th.txt2
-                if esFoco and foco then
-                    col = th.foco : txtCol = th.oscuro
-                else if esFoco then
-                    col = th.acento : txtCol = th.oscuro
-                end if
-                tPanel(g, cx, y, cw, 100, col)
-                if cw >= 70 then
-                    l = tLabel(g, cx + 12, y + 14, cw - 24, 24, txtCol, title, true)
-                    if cw >= 150 and p <> invalid then tLabel(g, cx + 12, y + 56, cw - 24, 24, txtCol, spHHMM(s) + " a " + spHHMM(e))
-                end if
-            end if
-            if esFoco then guideInfo(c, p, s, e)
-            t = e
-        end while
     end for
     ' línea de ahora
-    if now >= m.gT and now < m.gT + 7200 then
-        nx = X + (now - m.gT) / 60.0 * ppm
+    m.gdLine.visible = (now >= m.gT and now < m.gT + 7200)
+    if m.gdLine.visible then
         h = ROWS
         if n - m.gTop < h then h = n - m.gTop
-        tRect(g, nx, 272, 4, h * 106 + 4, th.vivo)
+        m.gdLine.translation = [X + (now - m.gT) / 60.0 * ppm, 272]
+        m.gdLine.height = h * 106 + 4
     end if
 end sub
 

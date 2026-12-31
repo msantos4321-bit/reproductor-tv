@@ -1,0 +1,8 @@
+# Tele nueva (SIN_DATOS=1): prueba gratis y, en la pantalla de datos, emparejar con el QR (modo «aprobar»)
+w 5
+k ok
+w 8
+modo aprobar
+w 14
+s g2-emparejada
+modo

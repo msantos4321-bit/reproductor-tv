@@ -28,6 +28,8 @@ sub catBuild()
     m.grid.drawFocusFeedback = false
     m.grid.vertFocusAnimationStyle = "floatingFocus"
     m.grid.observeField("itemSelected", "onGridSelect")
+    m.grid.observeField("itemFocused", "onGridFocus")
+    m.catCount = tLabel(g, 540, 68, 560, 24, m.T.txt2, "")
     m.catState = g.createChild("StateView")
     m.catState.translation = [582, 420]
     m.catState.observeField("action", "onCatRetry")
@@ -108,6 +110,8 @@ sub catLoad()
     st.key = key
     st.node = invalid
     m.grid.content = invalid
+    m.catCount.text = ""
+    st.more = false
     had = m.grid.isInFocusChain()
     if had then m.catBar.setFocus(true)
     m.catState.state = { load: "Cargando…" }
@@ -131,12 +135,15 @@ sub onItems(rest as string, r as object)
         return
     end if
     st.node = r.node
+    st.total = r.total
+    st.more = false
     if m.catKind = kind and m.pgCat.visible then catShow()
 end sub
 
 sub catShow()
     st = m.catSt[m.catKind]
     m.grid.content = st.node
+    catCounter()
     if st.node.getChildCount() = 0 then
         t = "películas"
         if m.catKind = "series" then t = "series"
@@ -144,6 +151,52 @@ sub catShow()
     else
         m.catState.state = {}
     end if
+end sub
+
+' 600 a la vez; al acercarse al final llegan los siguientes, hasta el último
+sub catCounter()
+    st = m.catSt[m.catKind]
+    m.catCount.text = ""
+    if st.node = invalid or st.total = invalid then return
+    n = st.node.getChildCount()
+    if st.total > n then m.catCount.text = miles(n) + " de " + miles(st.total) + "  ·  baja para ver más"
+    if st.total <= n and st.total > 600 then m.catCount.text = miles(st.total) + " títulos"
+end sub
+
+function miles(n as integer) as string
+    s = Str(n).Trim()
+    if Len(s) > 3 then s = Left(s, Len(s) - 3) + "," + Right(s, 3)
+    return s
+end function
+
+sub onGridFocus()
+    st = m.catSt[m.catKind]
+    if st.node = invalid or st.total = invalid or st.more = true or st.cats = invalid then return
+    n = st.node.getChildCount()
+    if n >= st.total or m.grid.itemFocused < n - 18 then return
+    st.more = true
+    orden = ["added", "name", "rating"]
+    a = "get_vod_streams"
+    if m.catKind = "series" then
+        orden[0] = "last_modified"
+        a = "get_series"
+    end if
+    u = api(a)
+    cat = st.cats[st.cat].id
+    if cat <> "" then u = u + "&category_id=" + cat
+    req("mas:" + m.catKind + "|" + st.key, u, { parse: true, sortKey: orden[st.ord], offset: n, limit: 600, nodes: m.catKind })
+end sub
+
+sub onMoreItems(rest as string, r as object)
+    i = Instr(1, rest, "|")
+    kind = Left(rest, i - 1)
+    st = m.catSt[kind]
+    if st.key <> Mid(rest, i + 1) or st.node = invalid then return
+    st.more = false
+    if r.ok <> true or r.node.getChildCount() = 0 then return
+    st.node.appendChildren(r.node.getChildren(-1, 0))
+    st.total = r.total
+    if m.catKind = kind then catCounter()
 end sub
 
 sub onCatRetry()

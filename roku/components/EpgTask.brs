@@ -84,7 +84,7 @@ end sub
 function num(v as dynamic) as integer
     if v = invalid then return 0
     t = type(v)
-    if t = "roString" or t = "String" then return Int(Val(v))
+    if t = "roString" or t = "String" then return v.ToInt()   ' Val() es Float y corre hasta 64 s las fechas
     if t = "roInteger" or t = "roInt" or t = "Integer" or t = "LongInteger" or t = "roLongInteger" then return v
     return Int(v)
 end function

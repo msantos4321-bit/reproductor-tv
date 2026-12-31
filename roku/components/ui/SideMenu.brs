@@ -4,11 +4,11 @@ sub init()
     m.top.focusable = true
     m.shade = tPoster(m.top, T.menu, 0, 80, 1080, "pkg:/images/menu_shadow.png", "scaleToFill")
     m.bg = tRect(m.top, 0, 0, T.menu, 1080, "0x151517F2")
-    m.av = tPoster(m.top, 122, 54, 60, 60, "pkg:/images/circ.png")
+    m.av = tPoster(m.top, 26, 54, 60, 60, "pkg:/images/circ.png")
     m.av.blendColor = T.supAlta
-    m.ini = tLabel(m.top, 122, 54, 60, 28, T.txt, "", true)
+    m.ini = tLabel(m.top, 26, 54, 60, 28, T.txt, "", true)
     m.ini.height = 60 : m.ini.horizAlign = "center" : m.ini.vertAlign = "center"
-    m.who = tLabel(m.top, 208, 54, 170, 24, T.txt2, "")
+    m.who = tLabel(m.top, 112, 54, 270, 24, T.txt2, "")
     m.who.height = 60 : m.who.vertAlign = "center"
     m.who.visible = false
     m.g = m.top.createChild("Group")
@@ -21,7 +21,7 @@ sub onProfile()
     m.who.text = p
     if p = "" then
         m.ini.text = ""
-        if m.avIc = invalid then m.avIc = tIcono(m.top, 136, 68, 32, "user", m.T.txt)
+        if m.avIc = invalid then m.avIc = tIcono(m.top, 40, 68, 32, "user", m.T.txt)
         m.avIc.visible = true
         m.av.blendColor = m.T.supAlta
     else
@@ -48,9 +48,9 @@ sub build()
         y = 146 + i * 84
         g = m.g.createChild("Group")
         g.translation = [0, y]
-        pill = tPanel(g, 112, 6, 80, 68, m.T.acento, "pill")
-        ic = tIcono(g, 130, 18, 44, items[i].icon, m.T.txt2)
-        l = tLabel(g, 204, 6, 180, 28, m.T.txt, items[i].t)
+        pill = tPanel(g, 16, 6, 80, 68, m.T.acento, "pill")
+        ic = tIcono(g, 34, 18, 44, items[i].icon, m.T.txt2)
+        l = tLabel(g, 108, 6, 260, 28, m.T.txt, items[i].t)
         l.height = 68 : l.vertAlign = "center"
         l.visible = false
         m.rows.Push({ g: g, pill: pill, ic: ic, l: l })
@@ -83,7 +83,7 @@ sub paint()
         foc = open and i = m.top.index
         r.pill.visible = cur or foc
         if open then
-            r.pill.width = 272
+            r.pill.width = 368
         else
             r.pill.width = 80
         end if

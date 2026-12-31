@@ -27,6 +27,13 @@ sub onLiveCats(code as integer, data as object)
         if not (hideSports and spIsSportCat(nm, sportRe, adultRe)) then cats.Push({ id: Str2(it.category_id), name: nm })
     end for
     m.liveCats = cats
+    ' abre en la última categoría que usó; la primera vez, en la primera del proveedor
+    m.liveCat = 0
+    if cats.Count() > 2 then m.liveCat = 2
+    last = rget("liveCat")
+    for i = 0 to cats.Count() - 1
+        if "=" + cats[i].id = last then m.liveCat = i
+    end for
     if m.section = "envivo" then
         liveChips()
         liveLoad()
@@ -43,34 +50,35 @@ end function
 sub chRequest(cat as string)
     u = api("get_live_streams")
     if cat <> "" and cat <> "fav" then u = u + "&category_id=" + cat
-    req("ch:" + cat, u, { parse: true, nodes: "live" })
+    opts = { parse: true, nodes: "live", chunk: true, favs: m.lib.favch }
+    if cat = "fav" then
+        opts.keep = m.lib.favch
+        opts.chunk = false
+    end if
+    req("ch:" + cat, u, opts)
 end sub
 
 sub onChannels(cat as string, r as object)
     node = invalid
     if r.ok = true then
         node = r.node
-        if cat = "fav" then
-            keep = []
-            for i = 0 to node.getChildCount() - 1
-                c = node.getChild(i)
-                if m.lib.favch[c.xid] = true then keep.Push(c)
-            end for
-            node = CreateObject("roSGNode", "ContentNode")
-            if keep.Count() > 0 then node.appendChildren(keep)
-        end if
-        markFavs(node)
         m.liveCache[cat] = node
     end if
     if m.section = "envivo" and m.liveCats <> invalid and m.liveCats[m.liveCat].id = cat then liveShow(node)
     if m.section = "guia" and m.liveCats <> invalid and m.liveCats[m.guideCat].id = cat then guideShow(node)
 end sub
 
-sub markFavs(node as object)
-    if m.lib.favch.Count() = 0 then return
-    for i = 0 to node.getChildCount() - 1
+' solo los canales que están a la vista: la lista puede tener miles
+sub markFavs(node as object, desde as integer, hasta as integer)
+    if desde < 0 then desde = 0
+    if hasta > node.getChildCount() - 1 then hasta = node.getChildCount() - 1
+    for i = desde to hasta
         c = node.getChild(i)
-        if m.lib.favch[c.xid] = true then c.fav = true
+        si = (m.lib.favch[c.xid] = true)
+        if c.fav <> si then
+            c.fav = si
+            c.rev = c.rev + 1
+        end if
     end for
 end sub
 
@@ -89,7 +97,7 @@ end sub
 sub liveFavs()
     if m.liveCats = invalid then return
     node = m.liveCache[m.liveCats[m.liveCat].id]
-    if node <> invalid then markFavs(node)
+    if node <> invalid and m.chList.content <> invalid then epgVisible()
 end sub
 
 ' ---------------- guía de programas ----------------
@@ -124,7 +132,8 @@ sub epgNeed(node as object, desde as integer, hasta as integer, day as boolean)
     end if
 end sub
 
-sub onEpg()
+sub onEpg(ev as object)
+    if m.epgTask = invalid or not ev.getRoSGNode().isSameNode(m.epgTask) then return
     r = m.epgTask.res
     if r = invalid or r.id = invalid then return
     old = m.epg[r.id]
@@ -133,7 +142,7 @@ sub onEpg()
         m.epg[r.id] = { at: nowSec(), list: r.list, day: r.day }
     end if
     m.epgWait.Delete(r.id)
-    if m.video.visible and m.live <> invalid and m.ban.visible and m.live.list[m.live.idx].xid = r.id then showBanner()
+    if m.video.visible and m.live <> invalid and m.ban.visible and liveCh().xid = r.id then showBanner()
     if m.section = "espacio" and m.pgSpace.visible and m.mode = "home" then spaceEpg(r.id)
     if m.section = "envivo" and m.pgLive.visible then
         epgRefreshVisible()
@@ -271,6 +280,7 @@ end sub
 
 sub liveLoad()
     cat = m.liveCats[m.liveCat].id
+    if cat <> "fav" then rset("liveCat", "=" + cat)
     node = m.liveCache[cat]
     if node <> invalid then
         liveShow(node)
@@ -364,6 +374,7 @@ sub epgVisible()
     if m.section <> "envivo" or not m.pgLive.visible or m.chList.content = invalid then return
     i = m.chList.itemFocused
     if i < 0 then i = 0
+    markFavs(m.chList.content, i - 6, i + 7)
     epgNeed(m.chList.content, i - 5, i + 6, false)
     paintPreview()
 end sub

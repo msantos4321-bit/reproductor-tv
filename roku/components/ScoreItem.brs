@@ -97,5 +97,5 @@ end sub
 
 sub onFocus()
     f = m.top.focusPercent
-    if f > 0.5 then m.bg.color = "0x3A3A3CFF" else m.bg.color = "0x2C2C2EFF"
+    if f > 0.5 then m.bg.blendColor = "0x3A3A3CFF" else m.bg.blendColor = "0x2C2C2EFF"
 end sub

@@ -63,11 +63,11 @@ sub settingsFill()
     setItem(r, "sportAlerts", "Avisos de mis equipos", siNo(spPref("sportAlerts")), "bell")
     setItem(r, "sportsHide", "Deportes en En vivo", siNo(not spPref("sportsHide")), "tv")
     r = addRow(root, "Pantalla de inicio")
-    setItem(r, "homeMovies", "Películas recién agregadas", siNo(rget("homeMovies") <> "0"), "film")
-    setItem(r, "homeSeries", "Series con capítulos nuevos", siNo(rget("homeSeries") <> "0"), "clapperboard")
+    setItem(r, "homeMovies", "Películas en Inicio", siNo(rget("homeMovies") <> "0"), "film")
+    setItem(r, "homeSeries", "Series en Inicio", siNo(rget("homeSeries") <> "0"), "clapperboard")
     setItem(r, "borrar", "Búsquedas recientes", "Borrar", "trash-2")
     r = addRow(root, "Ayuda")
-    if m.code <> "" then setItem(r, "ayuda", "Pedir ayuda a mi vendedor", "Por WhatsApp", "message-circle")
+    if m.code <> "" then setItem(r, "ayuda", "Ayuda del vendedor", "Por WhatsApp", "message-circle")
     setItem(r, "control", "Botones del control", "Ver cuáles hacen qué", "circle-help")
     f = m.setRows.rowItemFocused
     m.setRows.content = root
@@ -94,7 +94,7 @@ sub onSetSelect()
         showAccountForm("")
         askHelp()
     else if a = "control" then
-        sheetOpen("info", "Botones del control", "Botón *: guardar canales favoritos, quitar de Mi espacio y ver el marcador al ver un partido. Viendo en vivo, Arriba y Abajo cambian de canal. Viendo una película, Izquierda y Derecha saltan 10 segundos y Abajo abre audio y subtítulos.", ["Entendido"], invalid)
+        sheetOpen("info", "Botones del control", "Botón *: guardar canales favoritos y quitar de Mi espacio. Viendo en vivo, Arriba y Abajo cambian de canal y OK muestra el canal y el marcador. Viendo una película, Izquierda y Derecha saltan 10 segundos (si mantienes, avanza cada vez más rápido) y Abajo abre audio y subtítulos.", ["Entendido"], invalid)
     else if a = "borrar" then
         rset("recentSearch", "[]")
         m.setMsg.text = "Búsquedas recientes borradas."

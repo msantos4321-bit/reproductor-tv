@@ -7,6 +7,7 @@
     <field id="maxW" type="float" value="1500" onChange="build" />
     <field id="chosen" type="integer" alwaysNotify="true" />
     <field id="index" type="integer" value="0" />
+    <field id="jump" type="integer" onChange="onJump" />
     <field id="focusedChip" type="integer" alwaysNotify="true" />
   </interface>
   <script type="text/brightscript" uri="Tema.brs" />

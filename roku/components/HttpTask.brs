@@ -62,15 +62,31 @@ sub doRequest()
                     v = it[k]
                     n = 0
                     if v <> invalid then
-                        if type(v) = "roString" or type(v) = "String" then n = Val(v) else n = v
+                        if type(v) = "roString" or type(v) = "String" then
+                            if k = "rating" then n = Val(v) else n = v.ToInt()
+                        else
+                            n = v
+                        end if
                     end if
                     it["_s"] = n
                 end for
                 d.SortBy("_s", "r")
             end if
-            if r.limit <> invalid and r.limit > 0 and d.Count() > r.limit then
+            if r.keep <> invalid then
                 out = []
-                for i = 0 to r.limit - 1
+                for each it in d
+                    if r.keep[txt(it.stream_id)] <> invalid then out.Push(it)
+                end for
+                d = out
+            end if
+            res.total = d.Count()
+            desde = 0
+            if r.offset <> invalid then desde = r.offset
+            if r.limit <> invalid and r.limit > 0 and (desde > 0 or d.Count() > r.limit) then
+                out = []
+                fin = desde + r.limit - 1
+                if fin > d.Count() - 1 then fin = d.Count() - 1
+                for i = desde to fin
                     out.Push(d[i])
                 end for
                 d = out
@@ -85,7 +101,19 @@ sub doRequest()
         end if
         if r.nodes <> invalid then
             res.ok = (type(d) = "roArray")
-            res.node = buildNodes(d, r)
+            if r.chunk = true and res.ok and d.Count() > 300 then
+                ' lo primero se entrega ya; el resto llega por partes
+                res.node = buildNodes(d, r, 0, 199)
+                res.body = ""
+                m.top.response = res
+                i = 200
+                while i < d.Count()
+                    m.top.more = buildNodes(d, r, i, i + 499)
+                    i = i + 500
+                end while
+                return
+            end if
+            res.node = buildNodes(d, r, 0, -1)
             d = invalid
         end if
         res.data = d
@@ -118,14 +146,16 @@ function picture(v as dynamic) as string
 end function
 
 ' Arma la lista completa aquí, fuera del hilo de la pantalla
-function buildNodes(d as dynamic, r as object) as object
+function buildNodes(d as dynamic, r as object, desde as integer, hasta as integer) as object
     root = CreateObject("roSGNode", "ContentNode")
     if type(d) <> "roArray" then return root
     kind = r.nodes
     nowS = CreateObject("roDateTime").AsSeconds()
     list = []
-    num = 0
-    for each it in d
+    if hasta < 0 or hasta > d.Count() - 1 then hasta = d.Count() - 1
+    num = desde
+    for k = desde to hasta
+        it = d[k]
         n = CreateObject("roSGNode", "ContentNode")
         nm = txt(it.name)
         if nm = "" then nm = txt(it.title)
@@ -134,19 +164,19 @@ function buildNodes(d as dynamic, r as object) as object
             c = txt(it.num)
             if c = "" then c = Str(num).Trim()
             logo = txt(it.stream_icon)
-            n.addFields({ kind: "live", xid: txt(it.stream_id), sid: "", ext: "", num: c, logo: logo, now: "", sig: "", frac: -1.0, fav: false, rev: 0, shape: "logo", cat: txt(it.category_id) })
+            n.addFields({ kind: "live", xid: txt(it.stream_id), sid: "", ext: "", num: c, logo: logo, now: "", sig: "", frac: -1.0, fav: (r.favs <> invalid and r.favs[txt(it.stream_id)] <> invalid), rev: 0, shape: "logo", cat: txt(it.category_id) })
             n.title = nm
             n.HDPosterUrl = picture(logo)
         else if kind = "series" then
             id = txt(it.series_id)
             badge = ""
-            if nowS - Int(Val(txt(it.last_modified))) < 7 * 86400 then badge = "EP. NUEVO"
+            if nowS - txt(it.last_modified).ToInt() < 7 * 86400 then badge = "EP. NUEVO"
             n.addFields({ kind: "series", xid: id, sid: id, ext: "", badge: badge, shape: "poster" })
             n.title = nm
             n.HDPosterUrl = picture(it.cover)
         else
             badge = ""
-            if nowS - Int(Val(txt(it.added))) < 7 * 86400 then badge = "NUEVO"
+            if nowS - txt(it.added).ToInt() < 7 * 86400 then badge = "NUEVO"
             n.addFields({ kind: "movie", xid: txt(it.stream_id), sid: "", ext: txt(it.container_extension), badge: badge, shape: "poster" })
             n.title = nm
             n.HDPosterUrl = picture(it.stream_icon)

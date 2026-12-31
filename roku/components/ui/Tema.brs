@@ -8,7 +8,7 @@ function tema() as object
         vivo: "0xFF453AFF", nuevo: "0xFFD60AFF", oscuro: "0x1C1C1EFF", foco: "0xFFFFFFFF",
         verde: "0x32D74BFF",
         ' medidas: X0 es donde empieza el contenido (a la derecha del menú) y X1 el borde seguro
-        x0: 240, x1: 1824, ancho: 1584, menu: 208, menuAbierto: 400
+        x0: 240, x1: 1824, ancho: 1584, menu: 112, menuAbierto: 400
     }
 end function
 

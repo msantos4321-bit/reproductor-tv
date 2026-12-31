@@ -137,8 +137,20 @@ end function
 sub fichaError(text as string)
     m.dSpin.active = false
     m.dMeta.text = text
-    m.dActions = ["retry"]
-    m.dButtons.items = [{ t: "Reintentar", icon: "refresh-cw" }]
+    if m.dItem.kind = "movie" then
+        if m.dItem.ext = "" then m.dItem.ext = "mp4"
+        m.dActions = []
+        refreshMovieButtons()
+        acts = m.dActions
+        items = m.dButtons.items
+        acts.Push("retry")
+        items.Push({ t: "Reintentar", icon: "refresh-cw" })
+        setButtons(items, acts)
+        m.dButtons.index = 0
+    else
+        m.dActions = ["retry"]
+        m.dButtons.items = [{ t: "Reintentar", icon: "refresh-cw" }]
+    end if
     fichaLayout()
     if m.mode = "detail" then m.dButtons.setFocus(true)
 end sub
@@ -159,7 +171,7 @@ sub onVodInfo(d as object)
     if m.dItem.ext = "" then m.dItem.ext = "mp4"
     yr = Left(Str2(info.releasedate), 4)
     m.dItem.year = yr
-    m.dMeta.text = joinMeta([yr, Str2(info.duration), Str2(info.genre), ratingText(info.rating)])
+    m.dMeta.text = joinMeta([yr, durTxt(info.duration), genTxt(info.genre), ratingText(info.rating)])
     plot = Str2(info.plot)
     if plot = "" then plot = Str2(info.description)
     m.dPlot.text = plot
@@ -245,7 +257,7 @@ sub onSeriesInfo(d as object)
     info = d.info
     if type(info) <> "roAssociativeArray" then info = {}
     m.sInfo = info
-    m.dMeta.text = joinMeta([Left(Str2(info.releaseDate), 4), Str2(info.genre), ratingText(info.rating)])
+    m.dMeta.text = joinMeta([Left(Str2(info.releaseDate), 4), genTxt(info.genre), ratingText(info.rating)])
     m.dPlot.text = Str2(info.plot)
     m.dCast.text = castText(info)
     fichaImages(info, Str2(info.cover))
@@ -364,7 +376,7 @@ sub fillEps(si as integer)
         pic = Str2(info.movie_image)
         if Left(pic, 4) <> "http" then pic = cover
         n.HDPosterUrl = pic
-        dur = Str2(info.duration)
+        dur = durTxt(info.duration)
         frac = 0
         seen = false
         meta = dur
@@ -512,7 +524,18 @@ sub detailRefresh()
     else if m.sKeys <> invalid and m.sKeys.Count() > 0 then
         findContinue()
         i = m.epSel
-        fillEps(m.dSeasons.index)
+        si = m.dSeasons.index
+        if m.sCont <> invalid then
+            f = findEpisode(Str2(m.sCont.id))
+            if f <> invalid then
+                i = f.i
+                for k = 0 to m.sKeys.Count() - 1
+                    if m.sKeys[k] = f.season then si = k
+                end for
+                m.dSeasons.selected = si
+            end if
+        end if
+        fillEps(si)
         m.epSel = i
         m.dEps.jumpToRowItem = [0, i]
         refreshSeriesButtons()

@@ -111,8 +111,8 @@ end sub
 
 sub onPeleas()
     r = m.pelTask.res
-    m.pelTask = invalid
     if r = invalid then return
+    if r.fin = true then m.pelTask = invalid
     if r.ok <> true then
         if m.pel = invalid and m.section = "peleas" then
             m.pbState.state = { title: "No se pudieron cargar las peleas", text: "Revisa que la tele tenga internet e inténtalo de nuevo.", button: "Reintentar" }
@@ -205,7 +205,7 @@ function pelFecha(iso as string, timed as dynamic, largo as boolean) as string
     if timed = false then
         if largo then out = out + " · Hora por confirmar"
     else
-        out = out + " · " + Right("0" + Str(d.GetHours()).Trim(), 2) + ":" + Right("0" + Str(d.GetMinutes()).Trim(), 2)
+        out = out + " · " + hora12(d)
     end if
     return out
 end function
@@ -248,7 +248,10 @@ end function
 
 function pelImportante(e as object) as boolean
     if e.org = "UFC" and CreateObject("roRegex", "UFC\s+\d+", "i").IsMatch(e.name) then return true
-    return e.main <> invalid and e.main.rounds = 5
+    if e.main = invalid then return false
+    ' box: cuando se conocen los dos récords
+    if e.org = "BOX" then return e.main.a.rec <> "" and e.main.b.rec <> ""
+    return e.main.rounds = 5
 end function
 
 ' ---------------- tablero ----------------
@@ -502,7 +505,7 @@ sub pelCard(id as string)
         hora = ""
         if e.timed <> false then
             d = tj(spIso(s.date))
-            hora = "Desde las " + Right("0" + Str(d.GetHours()).Trim(), 2) + ":" + Right("0" + Str(d.GetMinutes()).Trim(), 2)
+            hora = "Desde las " + hora12(d)
         end if
         n.addFields({ header: s.name, hora: hora, bout: {} })
         for each b in s.bouts

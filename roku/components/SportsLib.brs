@@ -134,10 +134,17 @@ function spDayKey(t as integer) as integer
 end function
 
 function spHHMM(t as integer) as string
-    d = spLocal(t)
+    return hora12(spLocal(t))
+end function
+
+' «5:00 pm»
+function hora12(d as object) as string
     hh = d.GetHours()
-    mi = d.GetMinutes()
-    return Right("0" + Str(hh).Trim(), 2) + ":" + Right("0" + Str(mi).Trim(), 2)
+    suf = "am"
+    if hh >= 12 then suf = "pm"
+    hh = hh mod 12
+    if hh = 0 then hh = 12
+    return Str(hh).Trim() + ":" + Right("0" + Str(d.GetMinutes()).Trim(), 2) + " " + suf
 end function
 
 ' «Hoy 19:30», «Mañana 13:00», «jue 27 17:00»

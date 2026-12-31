@@ -285,7 +285,7 @@ sub paintHero()
         yr = Left(Str2(i.releasedate), 4)
         if yr = "" then yr = Left(Str2(i.releaseDate), 4)
         if yr = "" and n.hasField("year") then yr = n.year
-        meta = [yr, Str2(i.genre), Str2(i.duration), ratingText(i.rating)]
+        meta = [yr, genTxt(i.genre), durTxt(i.duration), ratingText(i.rating)]
         plot = Str2(i.plot)
         if plot = "" then plot = Str2(i.description)
         if type(i.backdrop_path) = "roArray" and i.backdrop_path.Count() > 0 then back = Str2(i.backdrop_path[0])

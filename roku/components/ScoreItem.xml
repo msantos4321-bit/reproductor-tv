@@ -9,7 +9,7 @@
   </interface>
   <script type="text/brightscript" uri="ScoreItem.brs" />
   <children>
-    <Rectangle id="bg" width="380" height="190" color="0x2C2C2EFF" />
+    <Poster id="bg" width="380" height="190" uri="pkg:/images/round.9.png" blendColor="0x2C2C2EFF" />
     <Rectangle id="liveBar" width="6" height="190" color="0xFF453AFF" visible="false" />
     <Label id="top" translation="[20,14]" width="310" height="32" color="0xAEAEB2FF">
       <Font role="font" uri="font:BoldSystemFontFile" size="24" />

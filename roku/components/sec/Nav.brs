@@ -33,8 +33,20 @@ sub navReset()
     m.liveCache = {}
     m.epg = {}
     m.epgWait = {}
+    ' las tareas viejas se detienen de verdad y dejan de avisar
+    if m.epgTask <> invalid then
+        m.epgTask.unobserveField("res")
+        m.epgTask.control = "STOP"
+    end if
+    if m.sTask <> invalid then
+        m.sTask.unobserveField("results")
+        m.sTask.unobserveField("status")
+        m.sTask.control = "STOP"
+    end if
     m.epgTask = invalid
     m.sTask = invalid
+    m.moreTasks = {}
+    m.genres = invalid
     m.liveCat = 0
     m.guideCat = 0
 end sub
@@ -273,7 +285,10 @@ end sub
 
 ' ---------------- control remoto ----------------
 function onKeyEvent(key as string, press as boolean) as boolean
-    if not press then return false
+    if not press then
+        if m.video.visible then playerRelease(key)
+        return false
+    end if
     if m.sheetNode <> invalid then
         if key = "back" then sheetClose(true)
         return true
@@ -290,6 +305,14 @@ function onKeyEvent(key as string, press as boolean) as boolean
         else
             backToHome()
         end if
+        return true
+    end if
+    if key = "back" and m.mode = "help" then
+        if m.helpFrom = "login" then showLogin("") else showAccount("")
+        return true
+    end if
+    if key = "back" and m.mode = "srvpick" then
+        showLogin("")
         return true
     end if
     if m.mode = "profiles" then return profilesKey(key)
@@ -357,15 +380,18 @@ end function
 
 function sportsKey(key as string) as boolean
     hasRows = (m.spRows.content <> invalid and m.spRows.content.getChildCount() > 0)
-    if key = "left" and m.spRows.hasFocus() then
-        m.spFilters.setFocus(true)
-        return true
-    else if key = "right" and m.spFilters.hasFocus() then
-        if hasRows then m.spRows.setFocus(true)
-        return true
-    else if key = "back" and m.spRows.hasFocus() then
-        m.spFilters.setFocus(true)
-        return true
+    if m.spRows.hasFocus() then
+        if key = "up" or key = "back" then
+            m.spFilters.setFocus(true)
+            return true
+        end if
+    else if m.spFilters.isInFocusChain() then
+        if key = "down" then
+            if hasRows then m.spRows.setFocus(true)
+            return true
+        else if key = "up" then
+            return true
+        end if
     end if
     return false
 end function

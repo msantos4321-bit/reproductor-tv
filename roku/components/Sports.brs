@@ -50,7 +50,7 @@ sub spInit()
     m.trAsked = {}
     m.trQueue = []
     m.tr = invalid
-    m.spFilters.observeField("itemSelected", "spOnFilter")
+    m.spFilters.observeField("chosen", "spOnFilter")
     m.spRows.observeField("rowItemFocused", "spOnRowFocus")
     m.spRows.observeField("rowItemSelected", "spOnRowSelect")
     m.ipTabs.observeField("itemFocused", "ipOnTab")
@@ -416,7 +416,7 @@ sub spRender(keep as boolean)
     if anyLive then fl.Push({ k: "live", t: "En vivo" })
     fl.Push({ k: "mine", t: "Mis equipos" })
     for each l in m.spLg
-        if present[l.k] = true then fl.Push({ k: l.k, t: l.short })
+        if present[l.k] = true and l.k <> "ufc" then fl.Push({ k: l.k, t: l.short })
     end for
     if ppv.Count() > 0 then fl.Push({ k: "ppv", t: "Pago por evento" })
     if cats.Count() > 0 then fl.Push({ k: "ch", t: "Canales" })
@@ -435,20 +435,16 @@ sub spRender(keep as boolean)
     if sig <> m.spFilterSig then
         m.spFilterSig = sig
         m.spFilterKeys = fl
-        c = CreateObject("roSGNode", "ContentNode")
+        names = []
         idx = 0
         for i = 0 to fl.Count() - 1
-            n = c.createChild("ContentNode")
-            if fl[i].k = m.spFilter then
-                n.title = "• " + fl[i].t
-                idx = i
-            else
-                n.title = "   " + fl[i].t
-            end if
+            if fl[i].k = m.spFilter then idx = i
+            names.Push(fl[i].t)
         end for
-        fi = m.spFilters.itemFocused
-        m.spFilters.content = c
-        if fi >= 0 and fi < fl.Count() and keep then m.spFilters.jumpToItem = fi else m.spFilters.jumpToItem = idx
+        fi = m.spFilters.index
+        m.spFilters.selected = idx
+        m.spFilters.items = names
+        if keep and m.spFilters.hasFocus() and fi >= 0 and fi < fl.Count() then m.spFilters.jump = fi
     end if
 
     ' --- filas ---
@@ -520,7 +516,7 @@ sub spRender(keep as boolean)
         msg = "Cargando marcadores…"
         if m.sp.error <> "" then msg = m.sp.error
     else if f = "mine" and m.teams.Count() = 0 then
-        msg = "Aún no sigues equipos. Elige «Elegir equipos» a la izquierda y aquí verás cuándo juegan, en qué canal, sus resultados, la tabla, los lesionados y las noticias."
+        msg = "Aún no sigues equipos. Elige «Elegir equipos» arriba y aquí verás cuándo juegan, en qué canal, sus resultados, la tabla, los lesionados y las noticias."
     else if rows.Count() = 0 then
         if f = "ch" or f = "ppv" then
             msg = "Buscando tus canales de deportes…"
@@ -905,18 +901,20 @@ sub spOnRowSelect()
 end sub
 
 sub spPlayList(list as object, idx as integer)
-    arr = []
+    arr = CreateObject("roSGNode", "ContentNode")
     for each c in list
-        arr.Push({ title: spS(c.t), xid: spS(c.xid) })
+        n = arr.createChild("ContentNode")
+        n.title = spS(c.t)
+        n.addFields({ kind: "live", xid: spS(c.xid), num: "" })
     end for
-    if arr.Count() = 0 then return
-    m.live = { list: arr, idx: idx, fmt: 0, tries: 0 }
+    if arr.getChildCount() = 0 then return
+    m.live = { node: arr, idx: idx, fmt: 0, tries: 0 }
     m.playFrom = focusedNode()
     playLiveNow()
 end sub
 
 sub spOnFilter()
-    i = m.spFilters.itemSelected
+    i = m.spFilters.chosen
     if i < 0 or i >= m.spFilterKeys.Count() then return
     k = m.spFilterKeys[i].k
     if k = "@quin" then
@@ -1028,7 +1026,7 @@ function spMsToSec(v as dynamic) as integer
     if t = "LongInteger" or t = "roLongInteger" then return Int(v / 1000&)
     if t = "Integer" or t = "roInt" then return Int(v / 1000)
     if t = "Double" or t = "roDouble" or t = "Float" or t = "roFloat" then return Int(v / 1000)
-    if t = "String" or t = "roString" then return Int(Val(Left(v, Len(v) - 3)))
+    if t = "String" or t = "roString" then return Left(v, Len(v) - 3).ToInt()
     return 0
 end function
 
