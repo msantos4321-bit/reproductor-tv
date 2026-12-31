@@ -103,12 +103,15 @@ fun GuideScreen(loader: GuideLoader = GuideLoader.default) {
     val past = remember(list) { list.any { it.archiveDays > 0 } }
     val (from, to) = Guide.window(now, past)
     val span = if (compact) SPAN_PHONE else SPAN_TV
-    var view by remember { mutableLongStateOf((nav.state["guide_view"] as? Long) ?: Guide.floorHalf(now)) }
+    // Horas después ya no sirve dónde se dejó: se abre en «ahora»
+    val back = remember { Guide.samePlace(nav.state["guide_at"] as? Long, now) }
+    var view by remember { mutableLongStateOf((nav.state["guide_view"] as? Long)?.takeIf { back } ?: Guide.floorHalf(now)) }
     var row by remember(cat) { mutableStateOf(if ((nav.state["guide_row_cat"] as? String) == cat) (nav.state["guide_row"] as? Int) ?: 0 else 0) }
-    var time by remember { mutableLongStateOf((nav.state["guide_time"] as? Long) ?: now) }
+    var time by remember { mutableLongStateOf((nav.state["guide_time"] as? Long)?.takeIf { back } ?: now) }
     var focused by remember { mutableStateOf(false) }
     var open by remember { mutableStateOf<Pair<Channel, GuideProg>?>(null) }
     val loaded = remember { mutableStateMapOf<Int, List<GuideProg>>() }
+    val failed = remember { mutableStateMapOf<Int, Boolean>() }
     val rows = remember(cat) { nav.state.getOrPut("guide_list_$cat") { LazyListState() } as LazyListState }
     val gridFr = remember { FocusRequester() }
 
@@ -121,6 +124,7 @@ fun GuideScreen(loader: GuideLoader = GuideLoader.default) {
 
     fun keepPlace() {
         nav.state["guide_view"] = view; nav.state["guide_row"] = row; nav.state["guide_row_cat"] = cat; nav.state["guide_time"] = time
+        nav.state["guide_at"] = System.currentTimeMillis()
     }
     fun select(k: Channel, b: GuideBlock) {
         val p = b.prog
@@ -160,13 +164,13 @@ fun GuideScreen(loader: GuideLoader = GuideLoader.default) {
         buildList {
             if (favs.isNotEmpty()) add(FAVS to "★ Favoritos")
             if (recent.isNotEmpty()) add(RECENT to "Recientes")
-            c.visLiveCats.forEach { k -> if (c.visChannels.any { it.cat == k.id }) add(k.id to k.name) }
+            c.visLiveCats.forEach { k -> if ((c.channelCounts[k.id] ?: 0) > 0) add(k.id to k.name) }
             add(ALLCH to "Todos")
         }
     }
     val side = if (compact) 8.dp else 16.dp
     val rowH = if (compact) 60.dp else 52.dp
-    val chanW = if (compact) 92.dp else 180.dp
+    val chanW = if (compact) 108.dp else 180.dp
 
     Column(Modifier.fillMaxSize().padding(horizontal = side)) {
         // ---------- Información de lo elegido ----------
@@ -174,7 +178,7 @@ fun GuideScreen(loader: GuideLoader = GuideLoader.default) {
             Text("Guía", color = C.Hi, fontSize = if (compact) 28.sp else 22.sp, fontWeight = FontWeight.Bold)
             val p = block?.prog
             if (ch != null && block != null) {
-                Text(p?.title?.ifBlank { null } ?: if (loaded[ch.id] == null) "Cargando la guía…" else "Sin información de este horario", color = C.Hi, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(p?.title?.ifBlank { null } ?: if (loaded[ch.id] == null) "Cargando la guía…" else if (failed[ch.id] == true) "No se pudo cargar la guía. Se vuelve a intentar solo." else "Sin información de este horario", color = C.Hi, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val s = p?.start ?: block.start
                 val e = p?.end ?: block.end
                 Text("${ch.name} · ${Guide.label(s)} a ${TextUtil.hhmm(e)}", color = C.Accent, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -236,10 +240,19 @@ fun GuideScreen(loader: GuideLoader = GuideLoader.default) {
                             LaunchedEffect(k.id, now / (10 * 60_000L)) {
                                 loader.cached(k)?.let { loaded[k.id] = it }
                                 delay(250) // si se pasa de largo, ni se pide
-                                loaded[k.id] = loader.load(k)
+                                while (true) {
+                                    loaded[k.id] = loader.load(k)
+                                    failed[k.id] = loader.failed(k)
+                                    if (failed[k.id] != true) break
+                                    delay(GuideLoader.RETRY)
+                                }
                             }
                             val bl = Guide.blocks(loaded[k.id].orEmpty(), from, to)
                             val sel = if (i == r && focused) Guide.indexAt(bl, t) else -1
+                            // Celular: si a lo que pasa ahora le queda poco, su cuadro no alcanza para el título y se escribe junto al canal
+                            val tight = if (!compact) null else bl.firstOrNull { it.start <= now && it.end > now }?.takeIf {
+                                it.prog != null && it.end > v && it.start < v + span && x(minOf(it.end, v + span)) - x(maxOf(it.start, v)) < 84.dp
+                            }?.prog
                             Row(Modifier.fillMaxWidth().height(rowH)) {
                                 Row(
                                     Modifier.width(chanW).fillMaxHeight().padding(end = 3.dp).background(if (i == r && focused) C.AccentSoft else C.Panel, RoundedCornerShape(8.dp))
@@ -250,7 +263,10 @@ fun GuideScreen(loader: GuideLoader = GuideLoader.default) {
                                         Img(k.icon, Modifier.size(30.dp), ContentScale.Fit)
                                         Spacer(Modifier.width(8.dp))
                                     }
-                                    Text(k.name, color = C.Hi, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = if (compact) 3 else 2, overflow = TextOverflow.Ellipsis)
+                                    Column {
+                                        Text(k.name, color = C.Hi, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = if (tight != null) 1 else if (compact) 3 else 2, overflow = TextOverflow.Ellipsis)
+                                        if (tight != null) Text(tight.title, color = C.Mid, fontSize = 12.sp, lineHeight = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    }
                                 }
                                 Box(Modifier.width(lineW).fillMaxHeight().clipToBounds()) {
                                     bl.forEachIndexed { bi, b ->
@@ -269,7 +285,7 @@ fun GuideScreen(loader: GuideLoader = GuideLoader.default) {
                                         ) {
                                             if (width > 46.dp) Column(Modifier.padding(horizontal = 7.dp)) {
                                                 Text(
-                                                    b.prog?.title?.ifBlank { null } ?: if (loaded[k.id] == null) "Cargando…" else if (loaded[k.id].isNullOrEmpty()) "Sin guía" else "Sin datos",
+                                                    b.prog?.title?.ifBlank { null } ?: if (loaded[k.id] == null) "Cargando…" else if (failed[k.id] == true) "No cargó" else if (loaded[k.id].isNullOrEmpty()) "Sin guía" else "Sin datos",
                                                     color = if (on) C.OnAccent else if (b.prog == null || b.end <= now) C.Low else C.Hi,
                                                     fontSize = 13.sp, fontWeight = if (airing) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                                 )
@@ -343,7 +359,7 @@ fun ProgramDialog(ch: Channel, p: GuideProg, onDismiss: () -> Unit, onLive: () -
                 }, icon = Icons.Filled.FiberManualRecord)
                 if (future) ActionButton(if (alerted) "Quitar aviso" else "Avisarme", {
                     note = if (alerted) { Alerts.remove(key); "Aviso quitado." }
-                    else if (Alerts.add(key, p.title.ifBlank { ch.name }, p.start, true)) { askNotify(); alertPromise(true) }
+                    else if (Alerts.add(key, p.title.ifBlank { ch.name }, p.start, true)) { note = "Aviso puesto."; askNotify { ok -> note = alertNote(true, ok) }; note }
                     else "Ya no da tiempo de avisarte."
                 }, icon = Icons.Filled.NotificationsNone)
                 ActionButton("Cerrar", onDismiss)

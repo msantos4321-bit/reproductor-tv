@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -125,9 +126,12 @@ fun MySpaceScreen() {
     val seen by Library.seen.collectAsState()
     val favs by Library.favChannels.collectAsState()
     val teams by Teams.list.collectAsState()
-    val fights by SavedFights.list.collectAsState()
+    val allFights by SavedFights.list.collectAsState()
     val board by Sports.board.collectAsState()
     val me by Profiles.current.collectAsState()
+    // En un perfil infantil no hay Peleas
+    val kids = me?.kids == true
+    val fights = if (kids) emptyList() else allFights
     val compact = LocalCompact.current
     val side = if (compact) 16.dp else 28.dp
     val mem = remember { nav.memory("mylist") }
@@ -140,6 +144,7 @@ fun MySpaceScreen() {
     var maxMin by remember { mutableIntStateOf(nav.state["space_min"] as? Int ?: 0) }
     var infoTick by remember { mutableIntStateOf(0) }
     var picked by remember { mutableStateOf<SpaceItem?>(null) }
+    var inside by remember { mutableStateOf(false) }
     val shownPicks = remember { ArrayList<String>() }
     var dropFight by remember { mutableStateOf<SavedFight?>(null) }
 
@@ -149,10 +154,11 @@ fun MySpaceScreen() {
         var got = false
         for (s in missing) if (Repo.vodInfo(s.id) != null) got = true
         if (got) {
+            val was = inside // si ya se fue al menú, no se le regresa
             infoTick++
             // Si la tarjeta enfocada cambió de fila, el foco la sigue
             delay(120)
-            mem.focus(mem.key)
+            if (was) mem.focus(mem.key)
         }
     }
     DisposableEffect(teams.isNotEmpty()) {
@@ -171,8 +177,8 @@ fun MySpaceScreen() {
     }
     val news = remember(c, saved, seen, progress) { spaceNews(c, saved, seen, progress) }
     val channels = remember(c, favs) { favs.mapNotNull { c.channelById[it] }.filter { c.visibleCat(it.cat) } }
-    val games = remember(board, teams) {
-        board.events.filter { e -> !e.done && teams.any { e.has(it.key) } }.sortedBy { it.start }.take(20)
+    val games = remember(board, teams, kids) {
+        board.events.filter { e -> !e.done && !(kids && e.sp == "mma") && teams.any { e.has(it.key) } }.sortedBy { it.start }.take(20)
     }
     val nextFights = remember(fights) { val t = System.currentTimeMillis() - 6 * 3600_000L; fights.filter { it.whenMs >= t } }
     val started = remember(progress) { progress.values.map { if (it.kind == "episode") "series:${it.seriesId}" else "movie:${it.id}" }.toSet() }
@@ -239,69 +245,79 @@ fun MySpaceScreen() {
         }
     }
 
-    LazyColumn(state = colState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(top = if (compact) 8.dp else 20.dp, bottom = 40.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    LazyColumn(state = colState, modifier = Modifier.fillMaxSize().onFocusChanged { inside = it.hasFocus }, contentPadding = PaddingValues(top = if (compact) 8.dp else 12.dp, bottom = 40.dp),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 16.dp else 10.dp)) {
         item(key = "head") {
             Row(Modifier.padding(start = side, end = side), verticalAlignment = Alignment.CenterVertically) {
-                me?.let { Avatar(it, 44.dp) }
-                Spacer(Modifier.width(12.dp))
+                me?.let { Avatar(it, 44.dp); Spacer(Modifier.width(12.dp)) }
                 Column {
-                    Text("Mi espacio", color = C.Hi, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                    me?.name?.takeIf { it.isNotBlank() }?.let { Text(it, color = C.Low, fontSize = 14.sp) }
+                    Text("Mi espacio", color = C.Hi, fontSize = if (compact) 26.sp else 22.sp, fontWeight = FontWeight.Bold)
+                    me?.name?.takeIf { it.isNotBlank() }?.let { Text(it, color = C.Mid, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1) }
                 }
             }
         }
-        item(key = "today") {
-            SpaceToday(
-                c, today, firstNew, side,
-                playModifier = Modifier.rememberFocus(mem, "today").focusRequester(firstFr),
-                onOpen = { open(it) },
-                canPick = canPick,
-                onPick = { picked = MySpace.pick(mine, started, shownPicks)?.also { shownPicks.add(it.key) } },
-                pickFocus = if (today == null && firstNew == null) Modifier.focusRequester(firstFr) else Modifier,
-            )
+        fun todayItem() {
+            item(key = "today") {
+                SpaceToday(
+                    c, today, firstNew, side,
+                    playModifier = Modifier.rememberFocus(mem, "today").focusRequester(firstFr),
+                    onOpen = { open(it) },
+                    canPick = canPick,
+                    onPick = { picked = MySpace.pick(mine, started, shownPicks)?.also { shownPicks.add(it.key) } },
+                    pickFocus = if (today == null && firstNew == null) Modifier.focusRequester(firstFr) else Modifier,
+                )
+            }
         }
-        if (watching.isNotEmpty() && tab != SpaceTab.CHANNELS && tab != SpaceTab.SPORTS) {
-            val list = watching.filter { tab == SpaceTab.ALL || (tab == SpaceTab.MOVIES) == (it.kind == "movie") }
-            if (list.isNotEmpty()) item(key = "cw") {
-                Column {
-                    SectionTitle("Seguir viendo", Modifier.padding(start = side))
-                    LazyRow(contentPadding = PaddingValues(horizontal = side, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        items(list, key = { it.key }) { p ->
-                            val t = Tile.P(p)
-                            val fk = "cw/${p.key}"
-                            TileCard(t, true, Modifier.rememberFocus(mem, fk), c,
-                                onLongClick = { mem.removing(list.map { "cw/${it.key}" }, fk, tabFr) { Library.clearProgress(p.key) } },
-                                onClick = { openTile(t, nav, c) })
+        fun watchingItem() {
+            if (watching.isNotEmpty() && tab != SpaceTab.CHANNELS && tab != SpaceTab.SPORTS) {
+                // Lo que ya está en «Para seguir hoy» no se repite
+                val list = watching.filter { it.key != today?.key }.filter { tab == SpaceTab.ALL || (tab == SpaceTab.MOVIES) == (it.kind == "movie") }
+                if (list.isNotEmpty()) item(key = "cw") {
+                    Column {
+                        SectionTitle("Seguir viendo", Modifier.padding(start = side))
+                        LazyRow(contentPadding = PaddingValues(horizontal = side, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            items(list, key = { it.key }) { p ->
+                                val t = Tile.P(p)
+                                val fk = "cw/${p.key}"
+                                TileCard(t, true, Modifier.rememberFocus(mem, fk), c,
+                                    onLongClick = { mem.removing(list.map { "cw/${it.key}" }, fk, tabFr) { Library.clearProgress(p.key) } },
+                                    onClick = { openTile(t, nav, c) })
+                            }
                         }
                     }
                 }
             }
         }
-        item(key = "tabs") {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                LazyRow(contentPadding = PaddingValues(horizontal = side, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(SpaceTab.entries.toList(), key = { it.name }) { t ->
-                        Pill(t.label, t == tab, { tab = t; nav.state["space_tab"] = t },
-                            Modifier.rememberFocus(mem, "tab/${t.name}").then(if (t == tab) Modifier.focusRequester(tabFr) else Modifier)
-                                .then(if (t == tab && today == null && firstNew == null && !canPick) Modifier.focusRequester(firstFr) else Modifier))
-                    }
-                    if (tab == SpaceTab.ALL || tab == SpaceTab.SERIES) item(key = "sort") { sortPill() }
-                }
-                if (tab == SpaceTab.MOVIES) {
-                    LazyRow(contentPadding = PaddingValues(horizontal = side, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(listOf(0 to "Cualquier duración", 89 to "Menos de 90 min", 120 to "Hasta 2 horas"), key = { it.first }) { (m, label) ->
-                            Pill(label, maxMin == m, { maxMin = m; nav.state["space_min"] = m }, Modifier.rememberFocus(mem, "min/$m"))
+        fun tabsItem() {
+            item(key = "tabs") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LazyRow(contentPadding = PaddingValues(horizontal = side, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(SpaceTab.entries.toList(), key = { it.name }) { t ->
+                            Pill(if (kids && t == SpaceTab.SPORTS) "Deportes" else t.label, t == tab, { tab = t; nav.state["space_tab"] = t },
+                                Modifier.rememberFocus(mem, "tab/${t.name}").then(if (t == tab) Modifier.focusRequester(tabFr) else Modifier)
+                                    .then(if (t == tab && today == null && firstNew == null && !canPick) Modifier.focusRequester(firstFr) else Modifier))
                         }
-                        item(key = "sort") { sortPill() }
+                        if (tab == SpaceTab.ALL || tab == SpaceTab.SERIES) item(key = "sort") { sortPill() }
+                    }
+                    if (tab == SpaceTab.MOVIES) {
+                        LazyRow(contentPadding = PaddingValues(horizontal = side, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(listOf(0 to "Cualquier duración", 89 to "Menos de 90 min", 120 to "Hasta 2 horas"), key = { it.first }) { (m, label) ->
+                                Pill(label, maxMin == m, { maxMin = m; nav.state["space_min"] = m }, Modifier.rememberFocus(mem, "min/$m"))
+                            }
+                            item(key = "sort") { sortPill() }
+                        }
                     }
                 }
             }
         }
+        // En la tele las pestañas van arriba y lo que ibas viendo, después de tus series: así tu colección se ve sin bajar
+        if (compact) { todayItem(); watchingItem(); tabsItem() } else { tabsItem(); todayItem() }
         val showSeries = tab == SpaceTab.ALL || tab == SpaceTab.SERIES
         val showMovies = tab == SpaceTab.ALL || tab == SpaceTab.MOVIES
         if (showSeries) blockItems(this, "Series", layout.series)
+        if (!compact && tab == SpaceTab.ALL) watchingItem()
         if (showMovies) blockItems(this, "Películas", layout.movies)
+        if (!compact && tab != SpaceTab.ALL) watchingItem()
         if (tab == SpaceTab.MOVIES && maxMin > 0 && layout.unknownMinutes > 0) item(key = "unknown") {
             SpaceNote("${layout.unknownMinutes} sin duración conocida no se muestran con este filtro.", side)
         }
@@ -342,14 +358,14 @@ fun MySpaceScreen() {
         if (tab == SpaceTab.ALL || tab == SpaceTab.SPORTS) {
             if (teams.isNotEmpty() || nextFights.isNotEmpty()) item(key = "sport") {
                 Column {
-                    SectionTitle("Mis equipos y peleas", Modifier.padding(start = side))
+                    SectionTitle(if (kids) "Mis equipos" else "Mis equipos y peleas", Modifier.padding(start = side))
                     if (games.isEmpty() && nextFights.isEmpty()) SpaceNote(if (board.at == 0L && board.error == null) "Buscando los próximos partidos…" else board.error ?: "Tus equipos no tienen partidos en los próximos días.", side)
                     else LazyRow(contentPadding = PaddingValues(horizontal = side, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         items(games, key = { it.key }) { ev ->
                             ScoreCard(ev, Modifier.rememberFocus(mem, "game/${ev.key}"), width = 250.dp) { nav.go(Route.Game(ev)) }
                         }
                         items(nextFights, key = { "f/${it.id}" }) { f ->
-                            WideCard(f.title, listOf(f.org, fightWhen(f.whenMs)).filter { it.isNotBlank() }.joinToString(" · "), f.image,
+                            WideCard(f.title, listOf(f.org, fightWhen(f.whenMs)).filter { it.isNotBlank() }.joinToString(" · "), art(f.image.orEmpty()),
                                 { nav.go(Route.FightCard(f.id)) }, Modifier.rememberFocus(mem, "fight/${f.id}"), width = 220.dp,
                                 onLongClick = { dropFight = f })
                         }
@@ -383,7 +399,7 @@ fun MySpaceScreen() {
     if (!compact) RestoreFocus(mem, firstFr)
 }
 
-private fun fightWhen(ms: Long): String =
+internal fun fightWhen(ms: Long): String =
     if (ms <= 0) "" else {
         // 23:59 = la fuente todavía no dice la hora
         val cal = java.util.Calendar.getInstance().apply { timeInMillis = ms }
@@ -406,7 +422,7 @@ private fun SpaceToday(
     val title = watching?.title ?: fresh!!.title
     val sub = when {
         watching != null && watching.pos <= 0 -> "Siguiente: ${watching.subtitle}"
-        watching != null -> listOf(watching.subtitle, "Quedan ${TextUtil.duration(((watching.dur - watching.pos) / 1000).toInt())}").filter { it.isNotBlank() }.joinToString(" · ")
+        watching != null -> listOf(watching.subtitle, TextUtil.left(watching.dur - watching.pos)).filter { it.isNotBlank() }.joinToString(" · ")
         else -> listOf(if (fresh!!.kind == "series") "Serie" else "Película", fresh.genre.takeIf { it != MySpace.OTHER }.orEmpty(), TextUtil.duration(fresh.minutes * 60)).filter { it.isNotBlank() }.joinToString(" · ")
     }
     val image = when {
@@ -426,15 +442,15 @@ private fun SpaceToday(
     }
 
     Box(Modifier.padding(horizontal = side).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(C.Panel)) {
-        if (!compact) Box(Modifier.align(Alignment.CenterEnd).fillMaxWidth(0.55f).height(188.dp)) {
+        if (!compact) Box(Modifier.align(Alignment.CenterEnd).fillMaxWidth(0.55f).height(140.dp)) {
             Img(image, Modifier.fillMaxSize())
             Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to C.Panel, 0.6f to Color.Transparent)))
         }
-        Column(if (compact) Modifier.fillMaxWidth() else Modifier.fillMaxWidth(0.62f).height(188.dp)) {
+        Column(if (compact) Modifier.fillMaxWidth() else Modifier.fillMaxWidth(0.62f).height(140.dp)) {
             if (compact) Box(Modifier.fillMaxWidth().height(150.dp)) { Img(image, Modifier.fillMaxSize()) }
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Column(if (compact) Modifier.padding(16.dp) else Modifier.padding(horizontal = 16.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(if (compact) 7.dp else 3.dp)) {
                 Text("PARA SEGUIR HOY", color = C.Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Text(title, color = C.Hi, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = if (compact) 2 else 1, overflow = TextOverflow.Ellipsis)
+                Text(title, color = C.Hi, fontSize = if (compact) 22.sp else 20.sp, fontWeight = FontWeight.Bold, maxLines = if (compact) 2 else 1, overflow = TextOverflow.Ellipsis)
                 Text(sub, color = C.Mid, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (watching != null && watching.pos > 0) ProgressBar(watching.fraction, Modifier.fillMaxWidth(0.6f), 4.dp)
                 Spacer(Modifier.height(2.dp))

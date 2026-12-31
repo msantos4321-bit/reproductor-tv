@@ -84,7 +84,7 @@ fun heroFor(t: Tile, c: Catalog): Hero = when (t) {
         t.s.backdrop.ifBlank { t.s.cover }, t.s.cover)
     is Tile.P -> {
         val bg = if (t.p.kind == "movie") Repo.cachedVodInfo(t.p.id)?.backdrop.orEmpty() else c.showById[t.p.seriesId]?.backdrop.orEmpty()
-        Hero(t.key, t.p.title, listOf(t.p.subtitle, if (t.p.pos <= 0) "Siguiente episodio" else "Quedan ${TextUtil.duration(((t.p.dur - t.p.pos) / 1000).toInt())}"), 0f,
+        Hero(t.key, t.p.title, listOf(t.p.subtitle, if (t.p.pos <= 0) "Siguiente episodio" else TextUtil.left(t.p.dur - t.p.pos)), 0f,
             if (t.p.kind == "movie") Repo.cachedVodInfo(t.p.id)?.plot.orEmpty() else c.showById[t.p.seriesId]?.plot.orEmpty(), bg.ifBlank { t.p.image }, t.p.image)
     }
     is Tile.L -> when (t.s.kind) {
@@ -247,9 +247,11 @@ private class HomeRows(val c: Catalog, val lang: String, val top: Pair<List<Stri
 private fun buildMyRows(c: Catalog): List<HomeRow> {
     val rows = ArrayList<HomeRow>()
     val who = com.mauricio.cinecasa.data.Profiles.current.value?.name?.takeIf { it.isNotBlank() && it != "Invitado" }
-    val cw = Library.continueWatching()
+    // Lo que este perfil no debe ver tampoco sale aquí (p. ej. si el perfil se volvió infantil)
+    fun sees(kind: String, id: Int) = (if (kind == "movie") c.movieById[id]?.cat else c.showById[id]?.cat)?.let { c.visibleCat(it) } ?: true
+    val cw = Library.continueWatching().filter { sees(it.kind, if (it.kind == "movie") it.id else it.seriesId) }
     if (cw.isNotEmpty()) rows += HomeRow("cw", if (who != null) "Continuar viendo, $who" else "Continuar viendo", cw.map { Tile.P(it) }, wide = true)
-    val ml = Library.myList.value
+    val ml = Library.myList.value.filter { sees(it.kind, it.id) }
     if (ml.isNotEmpty()) rows += HomeRow("ml", "En tu espacio", ml.map { Tile.L(it) })
     val favCh = Library.favChannels.value.mapNotNull { c.channelById[it] }.filter { c.visibleCat(it.cat) }
     if (favCh.isNotEmpty()) rows += HomeRow("fch", "Tus canales favoritos", favCh.map { Tile.Ch(it, favCh) }, wide = true)

@@ -20,6 +20,9 @@ object Guide {
     const val DAY = 24 * 3600_000L
     private const val GAP = 2 * 3600_000L
 
+    /** Al volver de un canal se regresa a la misma hora de la rejilla; pasado un rato, a «ahora». */
+    fun samePlace(leftAt: Long?, now: Long): Boolean = leftAt != null && now - leftAt in 0 until 10 * 60_000L
+
     fun floorHalf(t: Long): Long = t - Math.floorMod(t, HALF)
 
     /** De dónde a dónde llega la rejilla: 24 h adelante y, si hay canales que guardan, un día atrás. */
@@ -76,7 +79,7 @@ object Guide {
  * [fetch] se cambia en las pruebas.
  */
 class GuideLoader(private val fetch: (Channel) -> List<GuideProg>, private val max: Int = 300) {
-    private class Entry(val at: Long, val list: List<GuideProg>, val ttl: Long)
+    private class Entry(val at: Long, val list: List<GuideProg>, val ttl: Long, val failed: Boolean = false)
     private val cache = object : LinkedHashMap<String, Entry>(64, 0.75f, true) {
         override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Entry>) = size > max
     }
@@ -85,13 +88,16 @@ class GuideLoader(private val fetch: (Channel) -> List<GuideProg>, private val m
 
     fun cached(ch: Channel): List<GuideProg>? = synchronized(cache) { cache[key(ch)]?.list }
 
+    /** La última vez no se pudo pedir (no es lo mismo que «este canal no trae guía»). */
+    fun failed(ch: Channel): Boolean = synchronized(cache) { cache[key(ch)]?.failed == true }
+
     suspend fun load(ch: Channel, now: Long = System.currentTimeMillis()): List<GuideProg> {
         val k = key(ch)
         synchronized(cache) { cache[k] }?.let { if (now - it.at < it.ttl) return it.list }
         return gate.withPermit {
             withContext(Dispatchers.IO) {
                 val e = try { Entry(now, fetch(ch), 10 * 60_000L) }
-                catch (_: Exception) { Entry(now, synchronized(cache) { cache[k]?.list }.orEmpty(), 30_000L) } // un corte no borra lo que había
+                catch (_: Exception) { Entry(now, synchronized(cache) { cache[k]?.list }.orEmpty(), RETRY, failed = true) } // un corte no borra lo que había
                 synchronized(cache) { cache[k] = e }
                 e.list
             }
@@ -99,6 +105,8 @@ class GuideLoader(private val fetch: (Channel) -> List<GuideProg>, private val m
     }
 
     companion object {
+        /** Cuánto se espera para volver a pedir lo que falló. */
+        const val RETRY = 30_000L
         val default = GuideLoader({ ch -> Repo.xtream()?.guide(ch.id, ch.archiveDays > 0) ?: emptyList() })
     }
 }

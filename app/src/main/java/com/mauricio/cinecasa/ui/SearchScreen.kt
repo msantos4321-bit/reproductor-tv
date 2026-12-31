@@ -207,10 +207,10 @@ fun SearchScreen(initial: String) {
             }
         }
     }
-    LaunchedEffect(Unit) {
-        if (mem.key == null) { delay(80); runCatching { fieldFr.requestFocus() } }
-    }
-    if (mem.key != null) RestoreFocus(mem, fieldFr)
+    // Se decide una sola vez, al entrar: si no, al tocar una tarjeta y volver al campo el foco brincaba a media palabra
+    val back = remember { mem.key != null }
+    if (back) RestoreFocus(mem, fieldFr)
+    else LaunchedEffect(Unit) { delay(80); runCatching { fieldFr.requestFocus() } }
 }
 
 private class LastSearch(val q: String, val c: com.mauricio.cinecasa.data.Catalog, val lang: String, val r: SearchResults, val rows: HashMap<String, LazyListState>, val col: LazyListState, val done: Boolean)

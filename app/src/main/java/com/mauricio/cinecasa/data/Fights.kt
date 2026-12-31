@@ -319,6 +319,15 @@ object FightParse {
         )
     }
 
+    /** Lo que se dibuja: cada función una sola vez. La destacada no se repite abajo y las importantes llevan etiqueta, no otra fila. */
+    fun once(r: FightRows, hero: FightEvent?): FightRows {
+        fun List<FightEvent>.rest() = filter { it.id != hero?.id }
+        return FightRows(
+            r.live.rest(), r.thisWeek.rest(), r.weeks.map { (t, l) -> t to l.rest() }.filter { it.second.isNotEmpty() },
+            emptyList(), r.results.rest(),
+        )
+    }
+
     /** La pelea que se destaca arriba. */
     fun featured(r: FightRows, now: Long): FightEvent? {
         val next = r.thisWeek + r.weeks.flatMap { it.second }
@@ -398,18 +407,23 @@ object Fights {
         return list(o.optJSONArray("events")).map { FightParse.evento(it, org) }
     }
 
-    private fun boxRaw(now: Long): List<JSONObject> {
-        val year = Calendar.getInstance().apply { timeInMillis = now }.get(Calendar.YEAR)
-        var failed = 0
-        val l = listOf(year, year + 1).flatMap { y ->
-            runCatching { list(JSONObject(get(BOX + y)).optJSONArray("events")) }.getOrElse { failed++; emptyList() }
+    /** Lo que llegó y los años que no contestaron. */
+    private class BoxAnswer(val list: List<JSONObject>, val failed: Set<Int>)
+
+    private fun boxRaw(now: Long): BoxAnswer {
+        fun year(t: Long) = Calendar.getInstance().apply { timeInMillis = t }.get(Calendar.YEAR)
+        // Los años de la ventana: en enero todavía hacen falta los resultados de diciembre
+        val years = (year(now - 30 * 86400_000L)..year(now + 92 * 86400_000L)).toList()
+        val failed = HashSet<Int>()
+        val l = years.flatMap { y ->
+            runCatching { list(JSONObject(get(BOX + y)).optJSONArray("events")) }.getOrElse { failed += y; emptyList() }
         }
-        if (failed == 2) throw java.io.IOException("sin box")
+        if (failed.size == years.size) throw java.io.IOException("sin box")
         // Solo lo de la ventana: no se consulta a Wikipedia por peleas que no se van a enseñar
-        return l.distinctBy { it.optString("idEvent") }.filter {
+        return BoxAnswer(l.distinctBy { it.optString("idEvent") }.filter {
             val t = endOfDay(it.optString("dateEvent"))
             t > now - 30 * 86400_000L && t < now + 92 * 86400_000L
-        }
+        }, failed)
     }
 
     /** Ficha guardada 7 días en disco; null si no es él o no se pudo consultar. */
@@ -440,7 +454,7 @@ object Fights {
                 val ufc = async { runCatching { espn("UFC", now) }.getOrNull() }
                 val pfl = async { runCatching { espn("PFL", now) }.getOrNull() }
                 val box = async { runCatching { boxRaw(now) }.getOrNull() }
-                val u = ufc.await(); val p = pfl.await(); val raw = box.await()
+                val u = ufc.await(); val p = pfl.await(); val ans = box.await(); val raw = ans?.list
                 if (u == null && p == null && raw == null) {
                     _state.value = old.copy(loading = false, error = "No se pudieron cargar las peleas. Revisa tu internet.")
                     return@coroutineScope
@@ -449,15 +463,17 @@ object Fights {
                 fun keep(org: String) = old.events.filter { it.org == org }
                 val mma = (u ?: keep("UFC")) + (p ?: keep("PFL"))
                 val prevBox = keep("BOX").associateBy { it.id }
+                // Si solo falló un año, sus peleas se quedan como estaban
+                val stale = if (ans == null) emptyList() else prevBox.values.filter { e -> e.date.take(4).toIntOrNull() in ans.failed && ans.list.none { "b" + it.optString("idEvent") == e.id } }
                 val plain = raw?.map { e -> FightParse.box(e).let { n -> prevBox[n.id]?.takeIf { it.date == n.date && it.st == n.st } ?: n } } ?: keep("BOX")
-                _state.value = State(mma + plain, now, null, false)
+                _state.value = State(mma + plain + stale, now, null, false)
                 if (raw == null) return@coroutineScope
                 // Primero se enseña la cartelera; los récords de box llegan después
                 val names = raw.flatMap { e -> FightParse.nombresBox(e.optString("strEvent"))?.let { listOf(it.a, it.b) } ?: emptyList() }
                     .filter { it.trim().contains(' ') }.distinct()
                 val gate = Semaphore(2)
                 val fichas = names.map { n -> async { n to gate.withPermit { ficha(n) } } }.awaitAll().toMap()
-                _state.value = State(mma + raw.map { FightParse.box(it, fichas) }, now, null, false)
+                _state.value = State(mma + raw.map { FightParse.box(it, fichas) } + stale, now, null, false)
             }
         }
     }

@@ -17,8 +17,12 @@ import java.util.Calendar
 // ======================================================================
 // «Avisarme»: avisos de este aparato (peleas y programas de la guía)
 // ======================================================================
-/** [at] = cuándo avisar; [event] = cuándo empieza; sin hora confirmada, [timed] es falso. */
-data class Alert(val id: String, val title: String, val at: Long, val event: Long, val timed: Boolean, val shown: Boolean = false)
+/** [at] = cuándo avisar; [event] = cuándo empieza; sin hora confirmada, [timed] es falso.
+ *  [posted] = ya salió la notificación (no se vuelve a programar); [shown] = ya se vio dentro de la app. */
+data class Alert(
+    val id: String, val title: String, val at: Long, val event: Long, val timed: Boolean,
+    val shown: Boolean = false, val posted: Boolean = false,
+)
 
 object Alerts {
     private const val CHANNEL = "avisos"
@@ -40,13 +44,26 @@ object Alerts {
         _list.value = try {
             val a = JSONArray(sp(c).getString("list", "[]"))
             (0 until a.length()).map { a.getJSONObject(it) }.map {
-                Alert(it.optString("id"), it.optString("t"), it.optLong("at"), it.optLong("ev"), it.optBoolean("timed"), it.optBoolean("shown"))
+                Alert(it.optString("id"), it.optString("t"), it.optLong("at"), it.optLong("ev"), it.optBoolean("timed"), it.optBoolean("shown"), it.optBoolean("posted"))
             }
         } catch (_: Exception) { emptyList() }
         // Lo que ya pasó no estorba
         val now = System.currentTimeMillis()
         save(_list.value.filter { it.event > now - 6 * 3600_000L })
-        _list.value.filter { !it.shown && it.event > now }.forEach { schedule(it) }
+        _list.value.filter { !it.shown && !it.posted && it.event > now }.forEach { a ->
+            // Si la hora ya pasó (aparato apagado), se avisa una sola vez; volver a programarla sonaría en ciclo
+            if (a.at > now) schedule(a) else claim(a.id)?.let { post(c, it) }
+        }
+    }
+
+    /** Aparta el aviso para enseñarlo: quien lo recibe es el único que lo notifica. Null si ya salió o ya se vio. */
+    @Synchronized
+    internal fun claim(id: String): Alert? {
+        val a = _list.value.firstOrNull { it.id == id && !it.posted && !it.shown } ?: return null
+        cancel(id)
+        // Se guarda antes de avisar y en el momento: el sistema puede cerrar la app en cuanto termine
+        save(_list.value.map { if (it.id == id) it.copy(posted = true) else it }, now = true)
+        return a
     }
 
     fun has(id: String) = _list.value.any { it.id == id }
@@ -81,16 +98,17 @@ object Alerts {
     @Synchronized
     fun markShown(id: String) = save(_list.value.map { if (it.id == id) it.copy(shown = true) else it })
 
-    fun text(a: Alert): String = if (!a.timed) "Es hoy (hora por confirmar)" else "Empieza a las ${TextUtil.hhmm(a.event)}"
+    fun text(a: Alert, now: Long = System.currentTimeMillis()): String =
+        if (!a.timed) "Es hoy (hora por confirmar)" else "${if (a.event <= now) "Empezó" else "Empieza"} a las ${TextUtil.hhmm(a.event)}"
 
     private fun sp(c: Context) = c.getSharedPreferences("avisos_app", Context.MODE_PRIVATE)
 
-    private fun save(l: List<Alert>) {
+    private fun save(l: List<Alert>, now: Boolean = false) {
         _list.value = l
         val c = app ?: return
         val a = JSONArray()
-        l.forEach { a.put(JSONObject().put("id", it.id).put("t", it.title).put("at", it.at).put("ev", it.event).put("timed", it.timed).put("shown", it.shown)) }
-        sp(c).edit().putString("list", a.toString()).apply()
+        l.forEach { a.put(JSONObject().put("id", it.id).put("t", it.title).put("at", it.at).put("ev", it.event).put("timed", it.timed).put("shown", it.shown).put("posted", it.posted)) }
+        sp(c).edit().putString("list", a.toString()).let { if (now) it.commit() else it.apply() }
     }
 
     private fun pending(c: Context, id: String): PendingIntent = PendingIntent.getBroadcast(
@@ -123,7 +141,7 @@ object Alerts {
             ?: c.packageManager.getLeanbackLaunchIntentForPackage(c.packageName)
         @Suppress("DEPRECATION")
         val b = if (Build.VERSION.SDK_INT >= 26) android.app.Notification.Builder(c, CHANNEL) else android.app.Notification.Builder(c)
-        b.setSmallIcon(com.mauricio.cinecasa.R.mipmap.ic_launcher).setContentTitle(a.title).setContentText(text(a)).setAutoCancel(true)
+        b.setSmallIcon(com.mauricio.cinecasa.R.drawable.ic_aviso).setContentTitle(a.title).setContentText(text(a)).setAutoCancel(true).setOnlyAlertOnce(true)
         if (open != null) b.setContentIntent(PendingIntent.getActivity(c, a.id.hashCode(), open, PendingIntent.FLAG_IMMUTABLE))
         // Sin permiso de notificaciones no pasa nada: queda el aviso dentro de la app
         runCatching { nm.notify(a.id.hashCode(), b.build()) }
@@ -135,7 +153,6 @@ class AlertReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         Alerts.init(ctx)
         if (intent.action != Alerts.ACTION) return
-        val a = Alerts.list.value.firstOrNull { it.id == intent.getStringExtra("id") } ?: return
-        Alerts.post(ctx, a)
+        Alerts.claim(intent.getStringExtra("id") ?: return)?.let { Alerts.post(ctx, it) }
     }
 }

@@ -164,4 +164,24 @@ class SyncTest {
         assertTrue(nube.row("ana", "progress", "movie:1")!!.getBoolean("deleted"))
         assertNull(Library.progressOf("movie:1"))
     }
+
+    /** La versión anterior bajó «fight» y «seen», los ignoró y anotó la fecha: al actualizar se piden otra vez. */
+    @Test fun alActualizarSeBajaLoQueLaVersionViejaIgnoro() = runBlocking {
+        val ctx = ApplicationProvider.getApplicationContext<Application>()
+        nube.put("ana", "fight", "f1", JSONObject().put("id", "f1").put("t", "A vs. B").put("w", 5L).put("img", "").put("o", "UFC"))
+        nube.put("ana", "seen", "movie:3", JSONObject().put("at", 9L))
+        val fecha = JSONObject().put("ana", nube.row("ana", "seen", "movie:3")!!.getString("updated_at")).toString()
+        Cloud.prefs.edit().putString("since", fecha).remove("syncSchema").commit()
+        Library.switchTo("ana", persist = false, sync = false)
+        Cloud.init(ctx)
+        Profiles.select(ana)
+        Cloud.syncNow()
+        assertEquals(listOf("f1"), com.mauricio.cinecasa.data.SavedFights.list.value.map { it.id })
+        assertTrue("movie:3" in Library.seen.value)
+        // Solo una vez: después ya no se baja todo en cada arranque
+        val marca = Cloud.prefs.getString("since", null)
+        assertTrue(marca != null && marca.contains("ana"))
+        Cloud.init(ctx)
+        assertEquals(marca, Cloud.prefs.getString("since", null))
+    }
 }

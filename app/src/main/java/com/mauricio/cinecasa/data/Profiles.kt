@@ -85,6 +85,7 @@ object Profiles {
         val cur = _current.value
         if (cur != null && !cur.private && !cur.guest && cur.id == id) {
             _current.value = if (deleted) null else _list.value.firstOrNull { it.id == id }
+            Repo.refilter() // pudo volverse infantil desde otro aparato
         }
         if (deleted && deviceDefault == id) deviceDefault = ""
     }
@@ -93,13 +94,13 @@ object Profiles {
         if (p.guest) return
         if (p.private) {
             Cloud.enqueue(p.id, "meta", "meta", p.toJson())
-            if (_current.value?.id == p.id) _current.value = p
+            if (_current.value?.id == p.id) { _current.value = p; Repo.refilter() }
             return
         }
         _list.value = (_list.value.filterNot { it.id == p.id } + p).sortedBy { it.created }
         persist()
         Cloud.enqueue("_", "profile", p.id, p.toJson())
-        if (_current.value?.id == p.id) _current.value = p
+        if (_current.value?.id == p.id) { _current.value = p; Repo.refilter() }
     }
 
     fun create(name: String, color: Int, kids: Boolean = false, admin: Boolean = false): Profile {

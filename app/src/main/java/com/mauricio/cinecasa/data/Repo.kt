@@ -25,6 +25,14 @@ sealed interface LoadState {
     data class Error(val msg: String) : LoadState
 }
 
+/** Con qué filtro se armó un catálogo: perfil infantil y «mostrar adultos». */
+data class CatalogView(val kids: Boolean, val adult: Boolean) {
+    companion object {
+        // Antes de abrir los ajustes no hay nada que consultar: lo más cerrado
+        fun now() = CatalogView(Profiles.current.value?.kids == true, runCatching { Prefs.showAdult }.getOrDefault(false))
+    }
+}
+
 data class Catalog(
     val movies: List<Vod> = emptyList(),
     val shows: List<Show> = emptyList(),
@@ -32,6 +40,8 @@ data class Catalog(
     val vodCats: List<Category> = emptyList(),
     val seriesCats: List<Category> = emptyList(),
     val liveCats: List<Category> = emptyList(),
+    /** Fijo desde que se crea: las listas se calculan después y no deben mezclar dos perfiles. */
+    val view: CatalogView = CatalogView.now(),
 ) {
     // Con un título en dos categorías, gana la copia visible para este perfil
     val movieById: Map<Int, Vod> by lazy { movies.associateBy { it.id } + visMovies.associateBy { it.id } }
@@ -53,13 +63,13 @@ data class Catalog(
     private val kidsLive by lazy { liveCats.any { it.id in kidIds } }
 
     fun visibleCat(id: String): Boolean {
-        if (Profiles.current.value?.kids == true) {
+        if (view.kids) {
             if (id in adultIds) return false
             if (id in kidIds) return true
             // Si el proveedor no tiene categorías infantiles de ese tipo, se muestra todo lo que no es de adultos
             return when (id) { in vodIds -> !kidsVod; in seriesIds -> !kidsSeries; else -> !kidsLive }
         }
-        return Prefs.showAdult || id !in adultIds
+        return view.adult || id !in adultIds
     }
 
     /** Si una copia está en una categoría que este perfil no ve (adultos), no se muestra ninguna. */
@@ -250,7 +260,8 @@ object Repo {
     private fun CoroutineScope.current(acc: Account?) = isActive && Prefs.account.value == acc
 
     private fun CoroutineScope.publish(c: Catalog, acc: Account?): Boolean = synchronized(catalogLock) {
-        if (current(acc)) { _catalog.value = c; true } else false
+        // Pudo cambiar el perfil mientras se bajaba
+        if (current(acc)) { val v = CatalogView.now(); _catalog.value = if (c.view == v) c else c.copy(view = v); true } else false
     }
 
     private class AccountDenied(val status: String) : Exception("cuenta rechazada")
@@ -350,10 +361,25 @@ object Repo {
         }
     }
 
-    /** Re-aplica filtros (p. ej. al cambiar "mostrar adultos"). */
+    /**
+     * Vuelve a filtrar al cambiar de perfil o «mostrar adultos». La copia se arma y se calienta fuera del hilo
+     * principal; mientras no se publique, las pantallas del perfil nuevo esperan (ver CatalogGate).
+     */
     fun refilter() {
-        val c = _catalog.value
-        _catalog.value = c.copy().also { n -> scope.launch(Dispatchers.Default) { n.warm() } }
+        scope.launch(Dispatchers.Default) {
+            while (true) {
+                val c = _catalog.value
+                val want = CatalogView.now()
+                if (c.view == want) return@launch
+                val n = c.copy(view = want)
+                runCatching { n.warm() }
+                val done = synchronized(catalogLock) {
+                    // Si entre tanto llegó otro catálogo u otro perfil, se hace de nuevo
+                    if (_catalog.value === c && CatalogView.now() == want) { _catalog.value = n; true } else false
+                }
+                if (done) return@launch
+            }
+        }
     }
 
     /** Sin internet: deja pasar a la app (p. ej. para ver descargas) aunque no haya catálogo. */

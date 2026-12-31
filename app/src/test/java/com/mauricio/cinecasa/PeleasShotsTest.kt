@@ -61,24 +61,28 @@ class PeleasShotsTest {
     @Before fun setUp() {
         Repo.init(ApplicationProvider.getApplicationContext<Application>())
         C.dark = true
+        Fotos.poner(ApplicationProvider.getApplicationContext<Application>())
         Repo.debugSetCatalog(Catalog(
-            channels = (1..30).map { Channel(it, it, listOf("Canal 5", "Las Estrellas", "ESPN 2 MX", "UFC Fight Pass", "Azteca 7", "TUDN HD")[(it - 1) % 6], "", "", "1", if (it == 2) 3 else 0) },
+            channels = (1..30).map { Channel(it, it, listOf("Canal 5", "Las Estrellas", "ESPN 2 MX", "UFC Fight Pass", "Azteca 7", "TUDN HD")[(it - 1) % 6], "foto://c/$it", "", "1", if (it == 2) 3 else 0) },
             liveCats = listOf(Category("1", "MÉXICO NACIONALES")),
         ))
         Fights.debugGet = { throw java.io.IOException("sin red en las pruebas") }
         Fights.debugSet(Fights.State(events(), System.currentTimeMillis()))
     }
 
+    @org.junit.After fun tearDown() = Fotos.quitar()
+
     private fun shoot(name: String, compact: Boolean = false, w: Int = 960, h: Int = 540, content: @Composable () -> Unit) {
         rule.mainClock.autoAdvance = false
         rule.setContent {
-            CompositionLocalProvider(LocalNav provides nav, LocalCompact provides compact, LocalInspectionMode provides true) {
+            CompositionLocalProvider(LocalNav provides nav, LocalCompact provides compact, LocalInspectionMode provides false) {
                 CineTheme { Box(Modifier.size(w.dp, h.dp).background(C.Bg)) { content() } }
             }
         }
         rule.mainClock.advanceTimeBy(1500)
-        repeat(4) { Thread.sleep(400); rule.mainClock.advanceTimeBy(400) }
+        repeat(4) { Thread.sleep(400); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); rule.mainClock.advanceTimeBy(400) }
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        rule.mainClock.advanceTimeBy(100)
         val v = rule.activity.window.decorView
         val full = Bitmap.createBitmap(maxOf(1, v.width), maxOf(1, v.height), Bitmap.Config.ARGB_8888)
         v.draw(android.graphics.Canvas(full))

@@ -196,7 +196,7 @@ fun MovieDetailScreen(vod0: Vod) {
                     Spacer(Modifier.height(14.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         ProgressBar(p.fraction, Modifier.fillMaxWidth(0.4f), 4.dp)
-                        Text("  Quedan ${TextUtil.duration(((p.dur - p.pos) / 1000).toInt())}", color = C.Mid, fontSize = 13.sp)
+                        Text("  ${TextUtil.left(p.dur - p.pos)}", color = C.Mid, fontSize = 13.sp)
                     }
                 }
             }

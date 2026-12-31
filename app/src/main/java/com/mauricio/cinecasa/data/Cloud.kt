@@ -33,6 +33,9 @@ object Cloud {
     private const val URL = "https://wnwecaapchcfhcljsvli.supabase.co/rest/v1/rpc/"
     private const val KEY = "sb_publishable_vnkSLd5EzN53_LBv76YxUA_QRo2u8ok"
 
+    /** Sube uno cada vez que se agrega un tipo de dato que las versiones anteriores ignoran. */
+    private const val SCHEMA = 2
+
     private lateinit var sp: SharedPreferences
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO + kotlinx.coroutines.CoroutineExceptionHandler { _, e -> android.util.Log.w("CineCasa", "error en segundo plano", e) })
     private val mutex = Mutex()
@@ -64,6 +67,10 @@ object Cloud {
         } catch (_: Exception) { "" }
         // El mismo aparato conserva su identidad aunque se desinstale la app
         if (deviceId.isBlank()) sp.edit().putString("deviceId", hardwareId.take(32).ifBlank { UUID.randomUUID().toString() }).apply()
+
+        // Una versión que no conocía «fight» y «seen» los bajó, los ignoró y anotó la fecha: se baja todo otra vez, una sola vez.
+        // Al abrir la app siempre se baja antes de subir (pullFirst), así que lo viejo no pisa nada.
+        if (sp.getInt("syncSchema", 1) < SCHEMA) sp.edit().remove("since").putInt("syncSchema", SCHEMA).apply()
 
         try {
             val a = JSONArray(sp.getString("outbox", "[]"))

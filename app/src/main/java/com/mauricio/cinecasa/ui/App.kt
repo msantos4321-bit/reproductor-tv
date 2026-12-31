@@ -173,11 +173,18 @@ private fun ProfileGate() {
         !ready -> CenterMessage("Cargando perfiles…", loading = true)
         manageProfilesOpen.value -> ProfileManager { manageProfilesOpen.value = false }
         cur == null -> ProfilePicker(onManage = { manageProfilesOpen.value = true })
-        else -> key(cur.id) { Shell() }
+        else -> CatalogGate(cur.kids) { key(cur.id) { Shell() } }
     }
     val pend = pendingPairCode.value
     if (cur != null && (pend != null || addDeviceOpen.value)) AddDeviceDialog({ pendingPairCode.value = null; addDeviceOpen.value = false }, pend ?: "")
     if (rokuOpen.value) RokuInstallDialog { rokuOpen.value = false }
+}
+
+/** Nada se dibuja mientras el catálogo siga filtrado para el otro tipo de perfil: ni un cuadro del adulto en el infantil. */
+@Composable
+internal fun CatalogGate(kids: Boolean, content: @Composable () -> Unit) {
+    val c by Repo.catalog.collectAsState()
+    if (c.view.kids == kids) content() else CenterMessage("Preparando el perfil…", loading = true)
 }
 
 @Composable
@@ -198,8 +205,8 @@ private fun Shell() {
         if (autoStarted || catalogNow.channels.isEmpty()) return@LaunchedEffect
         autoStarted = true
         if (!Prefs.startOnLive) return@LaunchedEffect
-        val last = catalogNow.channelById[com.mauricio.cinecasa.data.Library.lastChannel] ?: return@LaunchedEffect
-        val list = com.mauricio.cinecasa.data.Library.recentChannels.value.mapNotNull { catalogNow.channelById[it] }.ifEmpty { listOf(last) }
+        val last = catalogNow.channelById[com.mauricio.cinecasa.data.Library.lastChannel]?.takeIf { catalogNow.visibleCat(it.cat) } ?: return@LaunchedEffect
+        val list = com.mauricio.cinecasa.data.Library.recentChannels.value.mapNotNull { catalogNow.channelById[it] }.filter { catalogNow.visibleCat(it.cat) }.ifEmpty { listOf(last) }
         stack.add(Route.LivePlay(list, list.indexOf(last).coerceAtLeast(0)))
     }
 
@@ -339,12 +346,17 @@ internal val navItems = listOf(
     NavItem("Ajustes", Icons.Filled.Settings, Route.Settings) { it == Route.Settings },
 )
 
+/** En un perfil infantil no hay Peleas. */
+internal fun menuFor(kids: Boolean) = if (kids) navItems.filter { it.route != Route.Fights } else navItems
+
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun Sidebar(current: Route, onSelect: (Route) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
-    val requesters = remember { List(navItems.size) { FocusRequester() } }
-    val sel = navItems.indexOfFirst { it.match(current) }.coerceAtLeast(0)
+    val me by Profiles.current.collectAsState()
+    val items = menuFor(me?.kids == true)
+    val requesters = remember(items.size) { List(items.size) { FocusRequester() } }
+    val sel = items.indexOfFirst { it.match(current) }.coerceAtLeast(0)
     Column(
         Modifier
             .fillMaxHeight()
@@ -356,7 +368,6 @@ internal fun Sidebar(current: Route, onSelect: (Route) -> Unit) {
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.Center,
     ) {
-        val me by Profiles.current.collectAsState()
         me?.let { p ->
             Surface(
                 onClick = { Profiles.signOut() },
@@ -377,7 +388,7 @@ internal fun Sidebar(current: Route, onSelect: (Route) -> Unit) {
                 }
             }
         }
-        navItems.forEachIndexed { i, item ->
+        items.forEachIndexed { i, item ->
             val shape = RoundedCornerShape(10.dp)
             Surface(
                 onClick = { onSelect(item.route) },
@@ -510,7 +521,7 @@ private fun MoreScreen() {
         }
         Group {
             MoreRow(Icons.Filled.Person, "Mi espacio") { nav.go(Route.MyList) }
-            MoreRow(Icons.Filled.SportsMma, "Peleas: UFC y box") { nav.go(Route.Fights) }
+            if (me?.kids != true) MoreRow(Icons.Filled.SportsMma, "Peleas: UFC y box") { nav.go(Route.Fights) }
             MoreRow(Icons.Filled.CalendarMonth, "Guía de programas") { nav.go(Route.Guide) }
             MoreRow(Icons.Filled.Movie, "Películas") { nav.go(Route.Movies()) }
             MoreRow(Icons.Filled.Tv, "Series") { nav.go(Route.Series()) }

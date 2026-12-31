@@ -485,7 +485,7 @@ fun SportsScreen() {
                 items(filters, key = { it.first }) { (k, t) ->
                     Pill(t, filter == k, { filter = k; nav.state["sp_filter"] = k }, Modifier.rememberFocus(mem, "f:$k").then(if (k == F_ALL) Modifier.focusRequester(firstFr) else Modifier))
                 }
-                item("fights") { Pill("UFC y box", false, { nav.go(Route.Fights) }) }
+                if (Profiles.current.value?.kids != true) item("fights") { Pill("UFC y box", false, { nav.go(Route.Fights) }) }
                 item("add") { Pill("Elegir equipos", false, { picker = true }, icon = Icons.Filled.Add) }
             }
         }

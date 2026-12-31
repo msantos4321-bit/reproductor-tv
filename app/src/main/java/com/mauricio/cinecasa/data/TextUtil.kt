@@ -82,7 +82,18 @@ object TextUtil {
         if (secs <= 0) return ""
         val h = secs / 3600
         val m = (secs % 3600) / 60
-        return if (h > 0) "${h} h ${m} min" else "$m min"
+        return if (h > 0 && m == 0) "$h h" else if (h > 0) "$h h $m min" else "$m min"
+    }
+
+    /** «Queda 1 h», «Quedan 1 h 20 min», «Queda 1 min». Vacío si no se sabe. */
+    fun left(ms: Long): String {
+        val min = (ms / 60_000).toInt()
+        return when {
+            ms <= 0 -> ""
+            min < 1 -> "Queda menos de 1 min"
+            min == 1 || min == 60 -> "Queda ${duration(min * 60)}"
+            else -> "Quedan ${duration(min * 60)}"
+        }
     }
 
     fun clock(ms: Long): String {

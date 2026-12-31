@@ -1,6 +1,8 @@
 package com.mauricio.cinecasa.ui
 
 import android.Manifest
+import android.app.NotificationManager
+import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -56,6 +58,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.tv.material3.Text
 import com.mauricio.cinecasa.data.Alerts
 import com.mauricio.cinecasa.data.Bout
@@ -63,6 +67,8 @@ import com.mauricio.cinecasa.data.Catalog
 import com.mauricio.cinecasa.data.Channel
 import com.mauricio.cinecasa.data.FightEvent
 import com.mauricio.cinecasa.data.Fighter
+import com.mauricio.cinecasa.data.Fights
+import com.mauricio.cinecasa.data.Profiles
 import com.mauricio.cinecasa.data.Recorder
 import com.mauricio.cinecasa.data.Repo
 import com.mauricio.cinecasa.data.SavedFights
@@ -85,16 +91,28 @@ fun fightAsEvent(e: FightEvent): SpEvent {
     )
 }
 
-/** Android 13 o más pide permiso para las notificaciones; en la tele no hay. */
+/**
+ * Android 13 o más pide permiso para las notificaciones; en la tele no hay.
+ * Contesta si de verdad se van a poder enseñar, para no prometer de más.
+ */
 @Composable
-fun rememberAskNotify(): () -> Unit {
+fun rememberAskNotify(): ((Boolean) -> Unit) -> Unit {
     val ctx = LocalContext.current
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
-    return {
-        if (!DeviceUi.realTv && Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
-            runCatching { ask.launch(Manifest.permission.POST_NOTIFICATIONS) }
+    val answer = remember { arrayOf<(Boolean) -> Unit>({}) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { answer[0](it) }
+    return { reply ->
+        if (DeviceUi.realTv) reply(true)
+        else if (Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            answer[0] = reply
+            if (runCatching { ask.launch(Manifest.permission.POST_NOTIFICATIONS) }.isFailure) reply(false)
+        } else reply((ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).areNotificationsEnabled())
     }
 }
+
+/** Lo que se dice al poner un aviso, ya sabiendo si hay permiso de notificaciones. */
+fun alertNote(timed: Boolean, allowed: Boolean): String =
+    if (allowed) alertPromise(timed)
+    else "Aviso puesto, pero sin permiso de notificaciones solo lo verás con CineCasa abierta. Puedes darlo en los ajustes de tu celular."
 
 /** Lo que se le promete al cliente al poner un aviso. */
 fun alertPromise(timed: Boolean): String {
@@ -134,7 +152,7 @@ fun FightActions(e: FightEvent, mem: FocusMemory?, first: FocusRequester?, showC
                 ActionButton("Dónde verla", { sheet = true }, fm("where"), icon = Icons.Filled.Tv)
                 if (!e.live) ActionButton(if (alerted) "Aviso puesto" else "Avisarme", {
                     note = if (alerted) { Alerts.remove(alertId); "Aviso quitado." }
-                    else if (Alerts.add(alertId, e.title, e.whenMs, e.timed)) { askNotify(); alertPromise(e.timed) }
+                    else if (Alerts.add(alertId, e.title, e.whenMs, e.timed)) { note = "Aviso puesto."; askNotify { ok -> note = alertNote(e.timed, ok) }; note }
                     else "Ya no da tiempo de avisarte."
                 }, fm("alert"), icon = if (alerted) Icons.Filled.NotificationsActive else Icons.Filled.NotificationsNone)
                 // Sin hora confirmada no se puede programar: se grabaría a ciegas
@@ -197,8 +215,22 @@ fun FightWhereDialog(e: FightEvent, c: Catalog, cats: Set<String>, onDone: () ->
 fun FightCardScreen(id: String) {
     val s = rememberFights()
     val e = s.events.firstOrNull { it.id == id }
+    if (e == null && s.error != null) {
+        // Sin internet: al menos lo que se guardó de ella
+        val kept = SavedFights.list.collectAsState().value.firstOrNull { it.id == id }
+        val scope = rememberCoroutineScope()
+        val fr = remember { FocusRequester() }
+        CenterMessage(
+            kept?.title ?: "Cartelera",
+            listOfNotNull(kept?.let { k -> listOf(if (k.org == "BOX") "Box" else k.org, fightWhen(k.whenMs)).filter { it.isNotBlank() }.joinToString(" · ") }, s.error).joinToString("\n"),
+        ) {
+            ActionButton(if (s.loading) "Reintentando…" else "Reintentar", { if (!s.loading) scope.launch { Fights.refresh(true) } }, Modifier.focusRequester(fr), primary = true)
+        }
+        LaunchedEffect(Unit) { delay(80); runCatching { fr.requestFocus() } }
+        return
+    }
     if (e == null) {
-        CenterMessage("Cartelera", if (s.at == 0L) "Cargando…" else "Esta función ya no aparece anunciada.", loading = s.at == 0L && s.error == null)
+        CenterMessage("Cartelera", if (s.at == 0L) "Cargando…" else "Esta función ya no aparece anunciada.", loading = s.at == 0L)
         return
     }
     FightCardBody(e)
@@ -299,16 +331,25 @@ fun BoutRow(b: Bout, modifier: Modifier = Modifier) {
 @Composable
 fun BoxScope.AlertWatcher() {
     var banner by remember { mutableStateOf<Pair<String, String>?>(null) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            val a = Alerts.due().firstOrNull()
-            if (a != null) {
-                banner = a.title to Alerts.text(a)
-                Alerts.markShown(a.id)
-                delay(12_000)
-                banner = null
-            }
-            delay(20_000)
+    val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    LaunchedEffect(owner) {
+        // Solo con la app a la vista: en segundo plano nadie lo ve. Lo pendiente sale al volver.
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            try {
+                while (true) {
+                    // Un perfil infantil no ve avisos de peleas; quedan pendientes para quien los puso
+                    val kids = Profiles.current.value?.kids == true
+                    val a = Alerts.due().firstOrNull { !kids || !it.id.startsWith("fight:") }
+                    if (a != null) {
+                        banner = a.title to Alerts.text(a)
+                        delay(2_000) // si se fue antes de alcanzar a leerlo, no cuenta como visto
+                        Alerts.markShown(a.id)
+                        delay(10_000)
+                        banner = null
+                    }
+                    delay(if (a != null) 1_000 else 20_000)
+                }
+            } finally { banner = null }
         }
     }
     banner?.let { (title, body) ->

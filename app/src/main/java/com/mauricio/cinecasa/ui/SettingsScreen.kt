@@ -20,6 +20,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -69,6 +70,12 @@ fun SettingsScreen() {
     var serverDlg by remember { mutableStateOf(false) }
     var checkDlg by remember { mutableStateOf(false) }
     val firstFr = remember { FocusRequester() }
+    // Quitar repetidos de miles de títulos: fuera del hilo principal y una vez por catálogo
+    val counts by produceState("Contando…", c) {
+        value = withContext(Dispatchers.Default) {
+            "%,d películas · %,d series · %,d canales".format(c.movies.distinctBy { it.id }.size, c.shows.distinctBy { it.id }.size, c.channels.distinctBy { it.id }.size)
+        }
+    }
 
     LaunchedEffect(Unit) {
         info = Repo.accountInfo()
@@ -105,7 +112,7 @@ fun SettingsScreen() {
                 infoFailed -> Line("Estado", "No se pudo consultar ahora")
                 else -> Line("Estado", "Consultando…")
             }
-            Line("Catálogo", "${"%,d".format(c.movies.distinctBy { it.id }.size)} películas · ${"%,d".format(c.shows.distinctBy { it.id }.size)} series · ${"%,d".format(c.channels.distinctBy { it.id }.size)} canales")
+            Line("Catálogo", counts)
             if (Prefs.lastRefresh > 0) Line("Actualizado", SimpleDateFormat("d MMM, HH:mm", Locale("es", "MX")).format(Date(Prefs.lastRefresh)))
             Wrap(Modifier.padding(top = 8.dp), 12.dp) {
                 ActionButton("Actualizar catálogo", { Repo.start(force = true) }, Modifier.focusRequester(firstFr), icon = Icons.Filled.Refresh)

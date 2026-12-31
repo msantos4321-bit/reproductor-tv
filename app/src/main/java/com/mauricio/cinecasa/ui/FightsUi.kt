@@ -103,7 +103,7 @@ fun fightCountdown(e: FightEvent, now: Long = System.currentTimeMillis()): Strin
 }
 
 /** En la versión de Google Play no se enseñan fotos ni carteles (traen marcas). */
-private fun art(url: String): String? = url.takeIf { it.isNotBlank() && !BuildConfig.PLAY }
+internal fun art(url: String): String? = url.takeIf { it.isNotBlank() && !BuildConfig.PLAY }
 
 fun savedFight(e: FightEvent) = SavedFight(e.id, e.title, e.whenMs, art(e.main?.a?.photo.orEmpty()) ?: art(e.poster), e.org)
 
@@ -192,24 +192,30 @@ fun FightHero(e: FightEvent, modifier: Modifier = Modifier) {
     }
 }
 
+/** «sáb 16 ene», y la hora solo si ya está confirmada. */
+private fun tileDate(e: FightEvent) = if (e.timed && !e.done) fightDate(e) else fightDate(e).substringBefore(" · ")
+
 /** Tarjeta de una función en las filas. */
 @Composable
 fun FightTile(e: FightEvent, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val m = e.main ?: return
     val compact = LocalCompact.current
-    FocusCard(modifier.width(if (compact) 260.dp else 280.dp).height(196.dp), pad = 12.dp, onClick = onClick) {
+    FocusCard(modifier.width(if (compact) 260.dp else 280.dp).height(if (compact) 172.dp else 164.dp), pad = 12.dp, onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(e.orgName, color = C.Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            if (e.live) LiveDot("EN VIVO", 12) else Text(if (e.done) "Final" else fightCountdown(e), color = C.Low, fontSize = 12.sp, maxLines = 1)
+            Text(e.orgName, color = C.Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text("  ·  ${tileDate(e)}", color = C.Hi, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            if (e.live) LiveDot("EN VIVO", 12)
+            else if (e.done) Text("Final", color = C.Low, fontSize = 12.sp, maxLines = 1)
+            else if (e.important) Text("Importante", color = C.Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-            FighterPhoto(m.a, 56.dp, RedCorner, Modifier.alpha(if (m.b.win) 0.45f else 1f))
+            FighterPhoto(m.a, 52.dp, RedCorner, Modifier.alpha(if (m.b.win) 0.45f else 1f))
             Text("vs", color = C.Low, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 14.dp))
-            FighterPhoto(m.b, 56.dp, BlueCorner, Modifier.alpha(if (m.a.win) 0.45f else 1f))
+            FighterPhoto(m.b, 52.dp, BlueCorner, Modifier.alpha(if (m.a.win) 0.45f else 1f))
         }
-        Spacer(Modifier.height(8.dp))
-        Text(e.title, color = C.Hi, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(6.dp))
+        Text(e.title, color = C.Hi, fontSize = 14.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = if (e.done) 1 else 2, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.weight(1f))
         val winner = listOf(m.a, m.b).firstOrNull { it.win }
         if (e.done) {
@@ -217,8 +223,8 @@ fun FightTile(e: FightEvent, modifier: Modifier = Modifier, onClick: () -> Unit)
             val how = listOfNotNull(m.result?.method?.takeIf { winner != null && it.isNotBlank() }, m.result?.round?.takeIf { it > 0 }?.let { "Asalto $it" }, m.result?.time?.takeIf { it.isNotBlank() && it != "0:00" })
             Text(how.joinToString(" · "), color = C.Low, fontSize = 12.sp, maxLines = 1)
         } else {
-            Text(fightDate(e), color = C.Mid, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(e.city.ifBlank { e.venue }.ifBlank { pesoUi(m.weight) }, color = C.Low, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val place = e.city.ifBlank { e.venue }.ifBlank { pesoUi(m.weight) }
+            Text(listOf(if (e.live) "" else fightCountdown(e), if (e.timed) "" else "Hora por confirmar", place).filter { it.isNotBlank() }.joinToString(" · "), color = C.Mid, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -237,8 +243,9 @@ fun FightsScreen() {
     val firstFr = remember { FocusRequester() }
     val col = remember { nav.state.getOrPut("fight_col") { LazyListState() } as LazyListState }
     val scope = rememberCoroutineScope()
-    val rows = remember(s.events, filter) { FightParse.rows(s.events, System.currentTimeMillis(), filter.ifBlank { null }) }
-    val hero = remember(rows) { FightParse.featured(rows, System.currentTimeMillis()) }
+    val all = remember(s.events, filter) { FightParse.rows(s.events, System.currentTimeMillis(), filter.ifBlank { null }) }
+    val hero = remember(all) { FightParse.featured(all, System.currentTimeMillis()) }
+    val rows = remember(all, hero) { FightParse.once(all, hero) }
 
     if (s.events.isEmpty()) {
         if (s.error != null) CenterMessage("Peleas", s.error) { ActionButton("Reintentar", { scope.launch { Fights.refresh(true) } }, primary = true) }
@@ -307,7 +314,6 @@ fun FightsScreen() {
                 }
             }
         }
-        row("important", "Eventos importantes", rows.important)
         row("results", "Resultados", rows.results)
         item("foot") {
             Text("Carteleras de UFC y PFL: ESPN. Box: TheSportsDB; récords: Wikipedia. Los horarios pueden cambiar.", color = C.Low, fontSize = 12.sp, modifier = Modifier.padding(horizontal = side))

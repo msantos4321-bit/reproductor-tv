@@ -19,6 +19,8 @@ import com.mauricio.cinecasa.data.Channel
 import com.mauricio.cinecasa.data.Cloud
 import com.mauricio.cinecasa.data.Library
 import com.mauricio.cinecasa.data.PlayItem
+import com.mauricio.cinecasa.data.Profile
+import com.mauricio.cinecasa.data.Profiles
 import com.mauricio.cinecasa.data.Repo
 import com.mauricio.cinecasa.data.SavedFight
 import com.mauricio.cinecasa.data.SavedFights
@@ -37,7 +39,9 @@ import com.mauricio.cinecasa.ui.LocalNav
 import com.mauricio.cinecasa.ui.MySpaceScreen
 import com.mauricio.cinecasa.ui.Nav
 import com.mauricio.cinecasa.ui.NextEpisodeCard
+import com.mauricio.cinecasa.ui.Img
 import com.mauricio.cinecasa.ui.PickCard
+import com.mauricio.cinecasa.ui.SearchScreen
 import com.mauricio.cinecasa.ui.TrackOption
 import com.mauricio.cinecasa.ui.TracksCard
 import org.junit.After
@@ -64,45 +68,49 @@ class Shots2Test {
         Cloud.debugRpc = { _, _ -> throw java.io.IOException("sin nube en las pruebas") }
         Repo.init(ApplicationProvider.getApplicationContext<Application>())
         C.dark = true
+        Fotos.poner(ApplicationProvider.getApplicationContext<Application>())
+        Profiles.applyRemote("ana", Profile("ana", "Ana", 4, created = 1L).toJson(), false)
+        Profiles.select(Profiles.list.value.first { it.id == "ana" })
         Library.switchTo("s2", persist = false, sync = false)
         val now = System.currentTimeMillis() / 1000
         val titulos = listOf("El último viaje", "Noches de Tijuana", "La casa del lago", "Código rojo", "Risas en familia", "Sombras", "Más allá del sol",
             "Corazón de barrio", "El golpe perfecto", "Luna de octubre", "Fuego cruzado", "Mi vecino el espía")
         val cats = listOf("Comedia", "Comedia", "Terror", "Acción", "Comedia", "Terror", "Drama", "Drama", "Acción", "Drama", "Acción", "Romance")
         Repo.debugSetCatalog(Catalog(
-            movies = titulos.mapIndexed { i, t -> Vod(i + 1, t, "", 7.4f, now - i * 90_000L, cats[i], "mp4", "", 2026) },
-            shows = (1..4).map { Show(it, listOf("La oficina del norte", "Frontera", "Los Robles", "Turno de noche")[it - 1], "", "", "Una historia de gente común que se mete en problemas poco comunes.", "", "", "Drama", "2025", 8f, now + 90_000, "Drama", "", "") },
-            channels = listOf(Channel(1, 101, "MX: TUDN HD", "", "", "10", 0), Channel(2, 102, "Las Estrellas", "", "", "10", 0)),
+            movies = titulos.mapIndexed { i, t -> Vod(i + 1, t, "foto://p/m$i", 7.4f, now - i * 90_000L, cats[i], "mp4", "", 2026) },
+            shows = (1..4).map { Show(it, listOf("La oficina del norte", "Frontera", "Los Robles", "Turno de noche")[it - 1], "foto://p/s$it", "foto://w/s$it", "Una historia de gente común que se mete en problemas poco comunes.", "", "", "Drama", "2025", 8f, now + 90_000, "Drama", "", "") },
+            channels = listOf(Channel(1, 101, "MX: TUDN HD", "foto://c/1", "", "10", 0), Channel(2, 102, "Las Estrellas", "foto://c/2", "", "10", 0)),
             vodCats = cats.distinct().map { Category(it, it.uppercase()) },
             seriesCats = listOf(Category("Drama", "DRAMA")),
             liveCats = listOf(Category("10", "NACIONALES")),
         ))
     }
 
-    @After fun tearDown() { Teams.load("[]", "[]"); Repo.logout() }
+    @After fun tearDown() { Teams.load("[]", "[]"); Profiles.signOut(); Fotos.quitar(); Repo.logout() }
 
     private fun llenar() {
-        for (i in 1..12) Library.toggleList("movie", i, "Película $i", "")
-        for (i in 1..4) Library.toggleList("series", i, "Serie $i", "")
-        Library.saveProgress(PlayItem("movie:4", "movie", 4, 0, "", "Código rojo", "2026", ""), 2_400_000, 6_000_000)
-        Library.saveProgress(PlayItem("episode:40", "episode", 40, 2, "", "Frontera", "T1:E3 · El cruce", "", 1, 3), 600_000, 2_400_000)
+        for (i in 1..12) Library.toggleList("movie", i, "Película $i", "foto://p/m${i - 1}")
+        for (i in 1..4) Library.toggleList("series", i, "Serie $i", "foto://p/s$i")
+        Library.saveProgress(PlayItem("movie:4", "movie", 4, 0, "", "Código rojo", "2026", "foto://w/m4"), 2_400_000, 6_000_000)
+        Library.saveProgress(PlayItem("episode:40", "episode", 40, 2, "", "Frontera", "T1:E3 · El cruce", "foto://w/s2", 1, 3), 600_000, 2_400_000)
         Library.saveProgress(PlayItem("movie:2", "movie", 2, 0, "", "Noches de Tijuana", "", ""), 5_990_000, 6_000_000)
         Library.toggleFavChannel(1); Library.toggleFavChannel(2)
         Sports.debugSet(Sports.Board(Muestra.events(), System.currentTimeMillis()))
         Teams.load("""[{"lg":"nfl","id":"12","n":"Chiefs","full":"Kansas City Chiefs","ab":"KC","logo":"","col":"e31837"}]""", "[]")
-        SavedFights.add(SavedFight("u1", "Pantoja vs. Van", System.currentTimeMillis() + 5 * 86400_000L, null, "UFC"))
+        SavedFights.add(SavedFight("u1", "Pantoja vs. Van", System.currentTimeMillis() + 5 * 86400_000L, "foto://w/pelea", "UFC"))
     }
 
     private fun shoot(name: String, compact: Boolean = false, w: Int = 960, h: Int = 540, content: @Composable () -> Unit) {
         rule.mainClock.autoAdvance = false
         rule.setContent {
-            CompositionLocalProvider(LocalNav provides nav, LocalCompact provides compact, LocalInspectionMode provides true) {
+            CompositionLocalProvider(LocalNav provides nav, LocalCompact provides compact, LocalInspectionMode provides false) {
                 CineTheme { Box(Modifier.size(w.dp, h.dp).background(C.Bg), contentAlignment = Alignment.TopStart) { content() } }
             }
         }
         rule.mainClock.advanceTimeBy(1500)
-        repeat(4) { Thread.sleep(500); rule.mainClock.advanceTimeBy(400) }
+        repeat(4) { Thread.sleep(500); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); rule.mainClock.advanceTimeBy(400) }
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        rule.mainClock.advanceTimeBy(100)
         val v = rule.activity.window.decorView
         val full = Bitmap.createBitmap(maxOf(1, v.width), maxOf(1, v.height), Bitmap.Config.ARGB_8888)
         v.draw(android.graphics.Canvas(full))
@@ -123,6 +131,7 @@ class Shots2Test {
 
     @Test fun reproductorNuevo() = shoot("r1_reproductor", w = 960, h = 540) {
         Box(Modifier.size(960.dp, 540.dp).background(androidx.compose.ui.graphics.Color.Black)) {
+            Img("foto://w/video", Modifier.size(960.dp, 540.dp))
             NextEpisodeCard("T1:E4 · La llamada que nadie esperaba", 8, {}, {}, Modifier.align(Alignment.BottomEnd))
             TracksCard(
                 listOf(TrackOption("Español", "es", true, 0, 0), TrackOption("Inglés", "en", false, 1, 0)),
@@ -131,7 +140,17 @@ class Shots2Test {
         }
     }
 
+    @Config(sdk = [34], application = Application::class, qualifiers = "w740dp-h360dp-mdpi")
+    @Test fun reproductorCelular() = shoot("r3_reproductor_celular", compact = true, w = 740, h = 360) {
+        Img("foto://w/video", Modifier.size(740.dp, 360.dp))
+        Box(Modifier.size(740.dp, 360.dp)) { NextEpisodeCard("T1:E4 · La llamada que nadie esperaba", 8, {}, {}, Modifier.align(Alignment.BottomEnd)) }
+    }
+
+    @Test fun buscarTele() { nav.state["search_q"] = "el"; shoot("s1_buscar_tele", w = 888) { SearchScreen("") } }
+    @Config(sdk = [34], application = Application::class, qualifiers = "w360dp-h740dp-mdpi")
+    @Test fun buscarCelular() { nav.state["search_q"] = "el"; shoot("s2_buscar_celular", compact = true, w = 360, h = 740) { SearchScreen("") } }
+
     @Test fun eligePorMi() = shoot("r2_elige_por_mi", compact = true, w = 360, h = 420) {
-        PickCard(SpaceItem("movie", 1, "El último viaje de los hermanos Robles", "", 0, "Comedia", 7.4f, 104), {}, {}, {})
+        PickCard(SpaceItem("movie", 1, "El último viaje de los hermanos Robles", "foto://p/m0", 0, "Comedia", 7.4f, 104), {}, {}, {})
     }
 }
