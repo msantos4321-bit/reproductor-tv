@@ -116,15 +116,21 @@ object Alerts {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
+    /** Android 14 no deja alarmas exactas si no se dan en los ajustes del celular. */
+    fun exact(): Boolean = Build.VERSION.SDK_INT < 31 ||
+        runCatching { (app?.getSystemService(Context.ALARM_SERVICE) as? AlarmManager)?.canScheduleExactAlarms() == true }.getOrDefault(false)
+
+    /** Sin alarmas exactas Android puede tardarse hasta una hora: se pide media hora antes para que nunca llegue con la pelea empezada. */
+    internal fun ringAt(a: Alert, exact: Boolean, now: Long): Long =
+        if (exact || !a.timed) a.at else maxOf(a.at - 30 * 60_000L, now + 5_000)
+
     private fun schedule(a: Alert) {
         val c = app ?: return
         val am = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        fun loose() = am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ringAt(a, false, System.currentTimeMillis()), pending(c, a.id))
         try {
-            if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, a.at, pending(c, a.id))
-            else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, a.at, pending(c, a.id))
-        } catch (_: SecurityException) {
-            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, a.at, pending(c, a.id))
-        }
+            if (exact()) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, a.at, pending(c, a.id)) else loose()
+        } catch (_: SecurityException) { loose() }
     }
 
     private fun cancel(id: String) {
