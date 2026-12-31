@@ -110,13 +110,13 @@ fun rememberAskNotify(): ((Boolean) -> Unit) -> Unit {
 }
 
 /** Lo que se dice al poner un aviso, ya sabiendo si hay permiso de notificaciones. */
-fun alertNote(timed: Boolean, allowed: Boolean): String =
-    if (allowed) alertPromise(timed)
+fun alertNote(timed: Boolean, allowed: Boolean, exact: Boolean = Alerts.exact()): String =
+    if (allowed) alertPromise(timed, exact)
     else "Aviso puesto, pero sin permiso de notificaciones solo lo verás con CineCasa abierta. Puedes darlo en los ajustes de tu celular."
 
 /** Lo que se le promete al cliente al poner un aviso. */
-fun alertPromise(timed: Boolean): String {
-    val t = if (timed) "30 minutos antes" else "ese día a las 5:00 pm"
+fun alertPromise(timed: Boolean, exact: Boolean = Alerts.exact()): String {
+    val t = if (!timed) "ese día en la tarde" else if (exact) "30 minutos antes" else "antes de que empiece"
     return if (DeviceUi.realTv) "Te avisaremos $t, en pantalla y con CineCasa abierta." else "Te avisaremos $t."
 }
 

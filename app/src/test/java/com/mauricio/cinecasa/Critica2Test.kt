@@ -227,7 +227,8 @@ class Critica2Test {
     }
 
     @Test fun elAvisoNoPrometeSinPermiso() {
-        assertTrue(alertNote(true, true).startsWith("Te avisaremos 30 minutos antes"))
+        assertTrue(alertNote(true, true, exact = true).startsWith("Te avisaremos 30 minutos antes"))
+        assertTrue(alertNote(true, true, exact = false).startsWith("Te avisaremos antes de que empiece"))
         assertTrue("sin permiso", alertNote(true, false).contains("sin permiso de notificaciones"))
     }
 
@@ -254,5 +255,14 @@ class Critica2Test {
         val r = listOf(rec(1, 10), rec(2, 11, kids = true))
         assertEquals(2, com.mauricio.cinecasa.data.Recorder.forProfile(r, false, adulto).size)
         assertEquals(listOf(2), com.mauricio.cinecasa.data.Recorder.forProfile(r, true, infantil).map { it.id })
+    }
+
+    @Test fun sinAlarmasExactasElAvisoSePideAntes() {
+        val h = 60 * MIN
+        val a = Alert("x", "A vs B", at = 10 * h - 30 * MIN, event = 10 * h, timed = true)
+        assertEquals(a.at, Alerts.ringAt(a, true, 0))
+        assertEquals("aunque Android se tarde una hora, llega antes de empezar", 9 * h, Alerts.ringAt(a, false, 0))
+        assertEquals("si ya casi empieza, en seguida", a.at - 5 * MIN + 5_000, Alerts.ringAt(a, false, a.at - 5 * MIN))
+        assertEquals("sin hora, a las 5 pm", a.at, Alerts.ringAt(a.copy(timed = false), false, 0))
     }
 }
