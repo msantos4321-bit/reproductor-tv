@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="server">http://127.0.0.1:8099</string>
+    <long name="lastRefresh" value="1798738047625" />
+    <string name="formats"></string>
+    <boolean name="vendorSrv" value="false" />
+    <string name="user">prueba</string>
+    <string name="pass">prueba</string>
+    <string name="ua">IPTVSmartersPro</string>
+</map>
