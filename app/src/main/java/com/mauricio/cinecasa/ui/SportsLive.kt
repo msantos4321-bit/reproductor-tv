@@ -124,7 +124,8 @@ fun BoxScope.SportsWatcher(playing: Boolean) {
 
     startDlg?.let { e ->
         val c by Repo.catalog.collectAsState()
-        val chans = remember(e.key, c) { Sports.channelsFor(e, c, SportsCats.ids(c)) }
+        val found = rememberChannels(e, c, remember(c) { SportsCats.ids(c) })
+        val chans = found.orEmpty()
         val fr = remember { FocusRequester() }
         Dialog(onDismissRequest = { startDlg = null }) {
             Column(Modifier.cardWidth(480.dp).background(C.Panel, RoundedCornerShape(16.dp)).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -142,7 +143,7 @@ fun BoxScope.SportsWatcher(playing: Boolean) {
                 }
             }
         }
-        LaunchedEffect(e.key) { delay(120); runCatching { fr.requestFocus() } }
+        LaunchedEffect(e.key, found != null) { delay(120); runCatching { fr.requestFocus() } }
     }
 }
 
@@ -182,15 +183,25 @@ fun BoxScope.MiniScore() {
 // Grabaciones (dentro de Descargas)
 // ======================================================================
 @Composable
-fun RecordingsSection(compact: Boolean) {
+fun RecordingsSection(compact: Boolean, mem: FocusMemory? = null, firstFr: FocusRequester? = null) {
     val nav = LocalNav.current
-    val recs by Recorder.list.collectAsState()
+    val allRecs by Recorder.list.collectAsState()
+    val me by com.mauricio.cinecasa.data.Profiles.current.collectAsState()
+    val cat by com.mauricio.cinecasa.data.Repo.catalog.collectAsState()
+    val kids = me?.kids == true
+    val recs = remember(allRecs, kids, cat) { Recorder.forProfile(allRecs, kids, cat) }
     val visible = recs.filter { it.status != Recorder.CANCELED }.sortedWith(compareByDescending<Recorder.Rec> { it.recording }.thenByDescending { it.scheduled }.thenByDescending { it.start })
     if (visible.isEmpty()) return
     var confirm by remember { mutableStateOf<Recorder.Rec?>(null) }
+    // Al quitar una, el foco pasa a la vecina en vez de perderse
+    fun quit(r: Recorder.Rec) {
+        if (mem == null) Recorder.delete(r.id)
+        else mem.removing(visible.map { "rec:${it.id}:x" }, "rec:${r.id}:x", firstFr) { Recorder.delete(r.id) }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Grabaciones", color = C.Hi, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-        visible.forEach { r ->
+        visible.forEachIndexed { ri, r ->
+            fun fm(b: String, first: Boolean) = Modifier.rememberFocus(mem, "rec:${r.id}:$b").then(if (first && ri == 0 && firstFr != null) Modifier.focusRequester(firstFr) else Modifier)
             val status = when {
                 r.recording -> "Grabando · ${bytes(r.bytes)} · termina ${TextUtil.hhmm(r.end)}"
                 r.scheduled -> "Programada: ${whenLabel(r.start)} a ${TextUtil.hhmm(r.end)}"
@@ -202,7 +213,7 @@ fun RecordingsSection(compact: Boolean) {
                     Img(r.image, Modifier.fillMaxSize().padding(10.dp), androidx.compose.ui.layout.ContentScale.Fit)
                     if (r.recording) Row(Modifier.align(Alignment.TopStart).padding(5.dp).background(Color(0xCC000000), RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 1.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.FiberManualRecord, null, Modifier.size(9.dp), tint = Live)
-                        Text(" REC", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text(" REC", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                     if (r.finished && r.dur > 0 && r.pos > 0) ProgressBar(r.pos.toFloat() / r.dur, Modifier.align(Alignment.BottomCenter).fillMaxWidth())
                 }
@@ -214,11 +225,11 @@ fun RecordingsSection(compact: Boolean) {
                 }
             }
             val buttons: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
-                if (r.playable) ActionButton(if (r.recording) "Ver desde el inicio" else "Ver", { playRecording(r, nav) }, primary = true, icon = Icons.Filled.PlayArrow)
+                if (r.playable) ActionButton(if (r.recording) "Ver desde el inicio" else "Ver", { playRecording(r, nav) }, fm("ver", true), primary = true, icon = Icons.Filled.PlayArrow)
                 when {
-                    r.recording -> ActionButton("Detener", { Recorder.stop(r.id) }, icon = Icons.Filled.Stop)
-                    r.scheduled -> ActionButton("Cancelar", { Recorder.delete(r.id) })
-                    else -> ActionButton("Borrar", { confirm = r }, icon = Icons.Filled.Delete)
+                    r.recording -> ActionButton("Detener", { Recorder.stop(r.id) }, fm("x", !r.playable), icon = Icons.Filled.Stop)
+                    r.scheduled -> ActionButton("Cancelar", { quit(r) }, fm("x", !r.playable))
+                    else -> ActionButton("Borrar", { confirm = r }, fm("x", !r.playable), icon = Icons.Filled.Delete)
                 }
             }
             if (compact) Column(Modifier.fillMaxWidth().background(C.Panel, RoundedCornerShape(14.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -233,6 +244,6 @@ fun RecordingsSection(compact: Boolean) {
         Spacer(Modifier.height(8.dp))
     }
     confirm?.let { r ->
-        ConfirmDialog("¿Borrar la grabación?", "«${r.title}» se borrará de este aparato.", "Borrar", { Recorder.delete(r.id); confirm = null }, { confirm = null })
+        ConfirmDialog("¿Borrar la grabación?", "«${r.title}» se borrará de este aparato.", "Borrar", { quit(r); confirm = null }, { confirm = null })
     }
 }

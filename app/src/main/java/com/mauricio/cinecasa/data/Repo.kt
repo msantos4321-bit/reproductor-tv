@@ -12,6 +12,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -24,6 +25,14 @@ sealed interface LoadState {
     data class Error(val msg: String) : LoadState
 }
 
+/** Con qué filtro se armó un catálogo: perfil infantil y «mostrar adultos». */
+data class CatalogView(val kids: Boolean, val adult: Boolean) {
+    companion object {
+        // Antes de abrir los ajustes no hay nada que consultar: lo más cerrado
+        fun now() = CatalogView(Profiles.current.value?.kids == true, runCatching { Prefs.showAdult }.getOrDefault(false))
+    }
+}
+
 data class Catalog(
     val movies: List<Vod> = emptyList(),
     val shows: List<Show> = emptyList(),
@@ -31,10 +40,13 @@ data class Catalog(
     val vodCats: List<Category> = emptyList(),
     val seriesCats: List<Category> = emptyList(),
     val liveCats: List<Category> = emptyList(),
+    /** Fijo desde que se crea: las listas se calculan después y no deben mezclar dos perfiles. */
+    val view: CatalogView = CatalogView.now(),
 ) {
-    val movieById: Map<Int, Vod> by lazy { movies.associateBy { it.id } }
-    val showById: Map<Int, Show> by lazy { shows.associateBy { it.id } }
-    val channelById: Map<Int, Channel> by lazy { channels.associateBy { it.id } }
+    // Con un título en dos categorías, gana la copia visible para este perfil
+    val movieById: Map<Int, Vod> by lazy { movies.associateBy { it.id } + visMovies.associateBy { it.id } }
+    val showById: Map<Int, Show> by lazy { shows.associateBy { it.id } + visShows.associateBy { it.id } }
+    val channelById: Map<Int, Channel> by lazy { channels.associateBy { it.id } + visChannels.associateBy { it.id } }
     val vodCatName: Map<String, String> by lazy { vodCats.associate { it.id to it.name } }
     val seriesCatName: Map<String, String> by lazy { seriesCats.associate { it.id to it.name } }
     val liveCatName: Map<String, String> by lazy { liveCats.associate { it.id to it.name } }
@@ -51,18 +63,38 @@ data class Catalog(
     private val kidsLive by lazy { liveCats.any { it.id in kidIds } }
 
     fun visibleCat(id: String): Boolean {
-        if (Profiles.current.value?.kids == true) {
+        if (view.kids) {
             if (id in adultIds) return false
             if (id in kidIds) return true
             // Si el proveedor no tiene categorías infantiles de ese tipo, se muestra todo lo que no es de adultos
             return when (id) { in vodIds -> !kidsVod; in seriesIds -> !kidsSeries; else -> !kidsLive }
         }
-        return Prefs.showAdult || id !in adultIds
+        return view.adult || id !in adultIds
     }
 
-    val visMovies: List<Vod> by lazy { movies.filter { visibleCat(it.cat) } }
-    val visShows: List<Show> by lazy { shows.filter { visibleCat(it.cat) } }
-    val visChannels: List<Channel> by lazy { channels.filter { visibleCat(it.cat) } }
+    /** Si una copia está en una categoría que este perfil no ve (adultos), no se muestra ninguna. */
+    private fun <T> allowed(all: List<T>, id: (T) -> Int, cat: (T) -> String): List<T> {
+        val hidden = all.filter { cat(it) in adultIds && !visibleCat(cat(it)) }.map(id).toSet()
+        return all.filter { visibleCat(cat(it)) && id(it) !in hidden }
+    }
+    // Todas las copias (para cada categoría) y, sin repetidos, para «Todo», Buscar y favoritos
+    private val movieCopies: List<Vod> by lazy { allowed(movies, { it.id }, { it.cat }) }
+    private val showCopies: List<Show> by lazy { allowed(shows, { it.id }, { it.cat }) }
+    private val channelCopies: List<Channel> by lazy { allowed(channels, { it.id }, { it.cat }) }
+    val visMovies: List<Vod> by lazy { movieCopies.distinctBy { it.id } }
+    val visShows: List<Show> by lazy { showCopies.distinctBy { it.id } }
+    val visChannels: List<Channel> by lazy { channelCopies.distinctBy { it.id } }
+    val moviesByCat: Map<String, List<Vod>> by lazy { movieCopies.groupBy { it.cat } }
+    val showsByCat: Map<String, List<Show>> by lazy { showCopies.groupBy { it.cat } }
+    private val channelsByCat: Map<String, List<Channel>> by lazy { channelCopies.groupBy { it.cat } }
+    val channelCounts: Map<String, Int> by lazy { channelsByCat.mapValues { it.value.size } }
+    fun channelsIn(cat: String): List<Channel> = channelsByCat[cat].orEmpty()
+    private val catsOfChannel: Map<Int, List<String>> by lazy { channelCopies.groupBy({ it.id }, { it.cat }) }
+    /** ¿El canal está en alguna de estas categorías, sea cual sea la copia que se tenga a la mano? */
+    fun channelInAny(id: Int, cats: Set<String>): Boolean = catsOfChannel[id].orEmpty().any { it in cats }
+    /** Canales de varias categorías (las deportivas), cada uno una sola vez. */
+    fun channelsIn(cats: Set<String>): List<Channel> = channelCopies.filter { it.cat in cats }.distinctBy { it.id }
+    fun channelsOutside(cats: Set<String>): List<Channel> = channelCopies.filter { it.cat !in cats }.distinctBy { it.id }
     val visVodCats: List<Category> by lazy { vodCats.filter { visibleCat(it.id) } }
     val visSeriesCats: List<Category> by lazy { seriesCats.filter { visibleCat(it.id) } }
     val visLiveCats: List<Category> by lazy { liveCats.filter { visibleCat(it.id) } }
@@ -72,6 +104,15 @@ data class Catalog(
     val showByTmdb: Map<String, List<Show>> by lazy { visShows.filter { it.tmdb.isNotBlank() && it.tmdb != "0" }.groupBy { it.tmdb } }
     val movieByNorm: Map<String, List<Vod>> by lazy { visMovies.groupBy { it.norm } }
     val showByNorm: Map<String, List<Show>> by lazy { visShows.groupBy { it.norm } }
+
+    val empty: Boolean get() = movies.isEmpty() && shows.isEmpty() && channels.isEmpty()
+
+    /** Prepara los índices pesados. Se llama fuera del hilo principal para que las pantallas no se congelen. */
+    fun warm() {
+        movieById; showById; channelById; visChannels
+        visMovies.firstOrNull()?.let { movieVariants(it) }
+        visShows.firstOrNull()?.let { showVariants(it) }
+    }
 
     // ---------- Versiones (mismo título en distintos idiomas o calidades) ----------
     init {
@@ -85,6 +126,11 @@ data class Catalog(
             val cn = sm[v.cat].orEmpty()
             v.lang = LangDetect.lang(v.name, cn); v.quality = LangDetect.quality(v.name, cn)
         }
+        // Las copias de un mismo título comparten el idioma que alguna de sus categorías sí diga
+        val ml = movies.filter { it.lang != Lang.NONE }.associate { it.id to it.lang }
+        for (v in movies) if (v.lang == Lang.NONE) v.lang = ml[v.id] ?: Lang.NONE
+        val sl = shows.filter { it.lang != Lang.NONE }.associate { it.id to it.lang }
+        for (v in shows) if (v.lang == Lang.NONE) v.lang = sl[v.id] ?: Lang.NONE
     }
 
     /** Clave de grupo: mismo título normalizado; si dos tienen años distintos (remakes), se separan. */
@@ -167,9 +213,13 @@ object Repo {
     private val seriesInfos = object : LinkedHashMap<Int, SeriesInfo>(32, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, SeriesInfo>?) = size > 40
     }
-    private val epgCache = ConcurrentHashMap<Int, Pair<Long, List<EpgItem>>>()
+    private class Epg(val at: Long, val list: List<EpgItem>, val ttl: Long)
+    private val epgCache = ConcurrentHashMap<Int, Epg>()
+    /** Cuida que un catálogo de la cuenta anterior no se publique ni se guarde después de cambiar de cuenta. */
+    private val catalogLock = Any()
     private var saveJob: Job? = null
     private var refreshJob: Job? = null
+    private var refreshFor: Account? = null
 
     fun init(ctx: Context) {
         dir = File(ctx.filesDir, "catalog").apply { mkdirs() }
@@ -190,17 +240,49 @@ object Repo {
 
     // ---------------- Catálogo ----------------
     fun start(force: Boolean = false) {
-        if (refreshJob?.isActive == true) return
+        val acc = Prefs.account.value
+        if (refreshJob?.isActive == true && refreshFor == acc) return
+        refreshJob?.cancel() // era de otra cuenta o servidor
+        refreshFor = acc
         refreshJob = scope.launch {
-            val hadCache = _catalog.value.movies.isNotEmpty() || loadCache()
+            val hadCache = !_catalog.value.empty || readCache()?.let { publish(honest(it, acc), acc) } == true
             if (hadCache) {
                 _state.value = LoadState.Ready
                 loadVodInfoCache()
+                _catalog.value.warm()
             }
             val stale = System.currentTimeMillis() - Prefs.lastRefresh > 8 * 3600_000L
             if (force || !hadCache || stale) refresh(showProgress = force || !hadCache)
         }
     }
+
+    /** ¿Este trabajo sigue siendo para la cuenta actual? */
+    private fun CoroutineScope.current(acc: Account?) = isActive && Prefs.account.value == acc
+
+    private fun CoroutineScope.publish(c: Catalog, acc: Account?): Boolean = synchronized(catalogLock) {
+        // Pudo cambiar el perfil mientras se bajaba
+        if (current(acc)) { val v = CatalogView.now(); _catalog.value = if (c.view == v) c else c.copy(view = v); true } else false
+    }
+
+    private class AccountDenied(val status: String) : Exception("cuenta rechazada")
+    private class EmptyAnswer : Exception("sin contenido")
+
+    /**
+     * Junta lo recién bajado con lo que ya había: una lista que llega vacía no borra la buena.
+     * El segundo valor dice si llegó completo (si no, se vuelve a intentar la próxima vez).
+     */
+    internal fun merge(old: Catalog, new: Catalog): Pair<Catalog, Boolean> {
+        var complete = true
+        fun <T> pick(n: List<T>, o: List<T>): List<T> = if (n.isEmpty() && o.isNotEmpty()) { complete = false; o } else n
+        val c = Catalog(
+            pick(new.movies, old.movies), pick(new.shows, old.shows), pick(new.channels, old.channels),
+            pick(new.vodCats, old.vodCats), pick(new.seriesCats, old.seriesCats), pick(new.liveCats, old.liveCats),
+        )
+        return c to complete
+    }
+
+    /** La demostración solo enseña títulos que de verdad reproducen lo que dicen. */
+    private fun honest(c: Catalog, acc: Account?) = if (acc?.server == Prefs.DEMO_SERVER) DemoCatalog.honest(c) else c
 
     private suspend fun <T> retrying(times: Int = 3, block: () -> T): T {
         var last: Exception? = null
@@ -211,29 +293,45 @@ object Repo {
     }
 
     private suspend fun refresh(showProgress: Boolean) = withContext<Unit>(Dispatchers.IO) {
-        val x = xtream() ?: return@withContext
+        val acc = Prefs.account.value ?: return@withContext
+        val x = Xtream(acc)
+        // Las descargas no se pueden interrumpir a la mitad: después de cada una se revisa que la cuenta no haya cambiado
+        fun check() { if (!current(acc)) throw kotlinx.coroutines.CancellationException("cambió la cuenta") }
         try {
             if (showProgress) _state.value = LoadState.Loading("Conectando con tu servidor…")
-            try { Prefs.serverFormats = x.accountInfo().formats } catch (_: Exception) {}
+            val info = try { x.accountInfo() } catch (_: Exception) { null }
+            check()
+            if (info != null) {
+                if (info.denied) throw AccountDenied(info.status)
+                if (info.ok) { Prefs.serverFormats = info.formats; Prefs.maxCons = info.maxCons }
+            }
             // Uno por uno y con reintentos: si el servidor corta la conexión, no debe cerrar la app
             val vc = retrying { x.categories("get_vod_categories") }
             val sc = retrying { x.categories("get_series_categories") }
             val lc = retrying { x.categories("get_live_categories") }
+            check()
             if (showProgress) _state.value = LoadState.Loading("Descargando películas…")
             val movies = retrying { x.vods() }
+            check()
             if (showProgress) _state.value = LoadState.Loading("Descargando series… (${"%,d".format(movies.size)} películas listas)")
             val shows = retrying { x.shows() }
+            check()
             if (showProgress) _state.value = LoadState.Loading("Descargando canales…")
             val channels = retrying { x.channels() }
-            val c = Catalog(movies, shows, channels, vc, sc, lc)
-            _catalog.value = c
-            Prefs.lastRefresh = System.currentTimeMillis()
+            check()
+            if (movies.isEmpty() && shows.isEmpty() && channels.isEmpty()) throw EmptyAnswer()
+            val (c, complete) = merge(_catalog.value, Catalog(movies, shows, channels, vc, sc, lc))
+            val shown = honest(c, acc)
+            if (!publish(shown, acc)) return@withContext
+            if (complete) Prefs.lastRefresh = System.currentTimeMillis()
             _state.value = LoadState.Ready
-            saveCache(c)
+            saveCache(shown) { current(acc) }
+            shown.warm()
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Throwable) {
-            if (_catalog.value.movies.isEmpty() && _catalog.value.channels.isEmpty()) {
+            if (!current(acc)) return@withContext
+            if (_catalog.value.empty) {
                 _state.value = LoadState.Error(friendlyError(e))
             } else {
                 _state.value = LoadState.Ready
@@ -248,6 +346,10 @@ object Repo {
             else "Pide la liga nueva a tu proveedor."
         val code = Regex("HTTP (\\d{3})").find(e.message.orEmpty())?.groupValues?.get(1)?.toIntOrNull()
         return when {
+            e is AccountDenied && Regex("expired|vencid", RegexOption.IGNORE_CASE).containsMatchIn(e.status) ->
+                "Tu cuenta con tu proveedor está vencida. Renuévala con quien te vende el servicio (no es falla de CineCasa)."
+            e is AccountDenied -> "Tu proveedor rechazó tu cuenta: puede estar vencida, bloqueada o con la contraseña cambiada. Habla con quien te vende el servicio."
+            e is EmptyAnswer -> "Tu proveedor contestó, pero no mandó películas, series ni canales. Puede estar saturado o tu cuenta puede estar vencida. Intenta en unos minutos."
             e is OutOfMemoryError -> "Tu lista es demasiado grande para la memoria de esta tele. Cierra otras apps o reinicia la tele e intenta de nuevo."
             e is java.net.UnknownHostException -> "La liga de tu servidor («$host») no existe o ya no funciona. $who"
             e is java.net.SocketTimeoutException -> "Tu proveedor no contestó a tiempo. Puede estar saturado o caído, o tu internet está lento. Intenta en unos minutos."
@@ -259,10 +361,25 @@ object Repo {
         }
     }
 
-    /** Re-aplica filtros (p. ej. al cambiar "mostrar adultos"). */
+    /**
+     * Vuelve a filtrar al cambiar de perfil o «mostrar adultos». La copia se arma y se calienta fuera del hilo
+     * principal; mientras no se publique, las pantallas del perfil nuevo esperan (ver CatalogGate).
+     */
     fun refilter() {
-        val c = _catalog.value
-        _catalog.value = c.copy()
+        scope.launch(Dispatchers.Default) {
+            while (true) {
+                val c = _catalog.value
+                val want = CatalogView.now()
+                if (c.view == want) return@launch
+                val n = c.copy(view = want)
+                runCatching { n.warm() }
+                val done = synchronized(catalogLock) {
+                    // Si entre tanto llegó otro catálogo u otro perfil, se hace de nuevo
+                    if (_catalog.value === c && CatalogView.now() == want) { _catalog.value = n; true } else false
+                }
+                if (done) return@launch
+            }
+        }
     }
 
     /** Sin internet: deja pasar a la app (p. ej. para ver descargas) aunque no haya catálogo. */
@@ -275,17 +392,20 @@ object Repo {
 
     fun clearAll() {
         refreshJob?.cancel()
-        _catalog.value = Catalog()
+        synchronized(catalogLock) {
+            _catalog.value = Catalog()
+            dir.listFiles()?.forEach { it.delete() }
+        }
         _state.value = LoadState.Idle
         vodInfos.clear()
         synchronized(seriesInfos) { seriesInfos.clear() }
         epgCache.clear()
-        dir.listFiles()?.forEach { it.delete() }
         Prefs.lastRefresh = 0
     }
 
     // ---------------- Caché en disco ----------------
-    private fun saveCache(c: Catalog) {
+    private fun saveCache(c: Catalog, valid: () -> Boolean) {
+        fun <T> writeList(f: File, items: List<T>, write: (JsonWriter, T) -> Unit) = Repo.writeList(f, items, valid, write)
         try {
             writeList(File(dir, "movies.json"), c.movies) { w, v ->
                 w.name("stream_id").value(v.id.toLong()); w.name("name").value(v.name); w.name("stream_icon").value(v.icon)
@@ -310,14 +430,14 @@ object Repo {
         } catch (_: Exception) {}
     }
 
-    private fun <T> writeList(f: File, items: List<T>, write: (JsonWriter, T) -> Unit) {
+    private fun <T> writeList(f: File, items: List<T>, valid: () -> Boolean, write: (JsonWriter, T) -> Unit) {
         val tmp = File(f.path + ".tmp")
         JsonWriter(tmp.bufferedWriter()).use { w ->
             w.beginArray()
             for (it in items) { w.beginObject(); write(w, it); w.endObject() }
             w.endArray()
         }
-        tmp.renameTo(f)
+        synchronized(catalogLock) { if (valid()) tmp.renameTo(f) else tmp.delete() }
     }
 
     private fun <T> readList(f: File, map: (Map<String, String>) -> T?): List<T> {
@@ -331,17 +451,14 @@ object Repo {
         return out
     }
 
-    private fun loadCache(): Boolean = try {
-        val movies = readList(File(dir, "movies.json")) { Xtream.vodFrom(it) }
-        val shows = readList(File(dir, "shows.json")) { Xtream.showFrom(it) }
-        val channels = readList(File(dir, "channels.json")) { Xtream.channelFrom(it) }
-        fun cats(n: String) = readList(File(dir, "$n.json")) { m -> m["category_id"]?.let { Category(it, m["category_name"].orEmpty()) } }
-        if (movies.isEmpty() && shows.isEmpty() && channels.isEmpty()) false
-        else {
-            _catalog.value = Catalog(movies, shows, channels, cats("vodcats"), cats("seriescats"), cats("livecats"))
-            true
-        }
-    } catch (e: Exception) { false }
+    private fun readCache(): Catalog? = try {
+        val movies = readList(File(dir, "movies.json")) { Xtream.vodFrom(it) }.distinctBy { it.id to it.cat }
+        val shows = readList(File(dir, "shows.json")) { Xtream.showFrom(it) }.distinctBy { it.id to it.cat }
+        val channels = readList(File(dir, "channels.json")) { Xtream.channelFrom(it) }.distinctBy { it.id to it.cat }
+        fun cats(n: String) = readList(File(dir, "$n.json")) { m -> m["category_id"]?.let { Category(it, m["category_name"].orEmpty()) } }.distinctBy { it.id }
+        if (movies.isEmpty() && shows.isEmpty() && channels.isEmpty()) null
+        else Catalog(movies, shows, channels, cats("vodcats"), cats("seriescats"), cats("livecats"))
+    } catch (e: Exception) { null }
 
     // ---------------- Detalles con caché ----------------
     fun cachedVodInfo(id: Int): VodInfo? = vodInfos[id]
@@ -363,21 +480,24 @@ object Repo {
 
     suspend fun epg(ch: Int): List<EpgItem> {
         val now = System.currentTimeMillis()
-        epgCache[ch]?.let { (t, l) -> if (now - t < 10 * 60_000 && (l.isEmpty() || l.first().end > now)) return l.filter { it.end > now } }
+        val old = epgCache[ch]
+        if (old != null && now - old.at < old.ttl && (old.list.isEmpty() || old.list.first().end > now)) return old.list.filter { it.end > now }
         return withContext(Dispatchers.IO) {
             try {
                 val l = xtream()?.shortEpg(ch) ?: emptyList()
-                epgCache[ch] = now to l
+                epgCache[ch] = Epg(now, l, 10 * 60_000)
                 l
             } catch (e: Exception) {
-                epgCache[ch] = now to emptyList()
-                emptyList()
+                // Un corte no es «sin guía»: se conserva lo vigente y se vuelve a preguntar pronto
+                val keep = old?.list.orEmpty().filter { it.end > now }
+                epgCache[ch] = Epg(now, keep, 30_000)
+                keep
             }
         }
     }
 
     suspend fun accountInfo(): AccountInfo? = withContext(Dispatchers.IO) {
-        try { xtream()?.accountInfo(quick = true) } catch (e: Exception) { null }
+        try { xtream()?.accountInfo(quick = true)?.also { if (it.ok) Prefs.maxCons = it.maxCons } } catch (e: Exception) { null }
     }
 
     /** Guarda reparto/dirección de las películas ya consultadas: así la búsqueda por actor mejora con el uso. */

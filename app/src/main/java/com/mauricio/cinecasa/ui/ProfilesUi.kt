@@ -123,7 +123,7 @@ private fun ProfileTile(p: Profile, modifier: Modifier = Modifier, onClick: () -
         Text(p.name, color = if (focused) C.Hi else C.Mid, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, textAlign = TextAlign.Center)
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (p.hasPin) Icon(Icons.Filled.Lock, null, Modifier.size(12.dp), tint = C.Low)
-            if (p.kids) Text(" Infantil", color = C.Low, fontSize = 11.sp)
+            if (p.kids) Text(" Infantil", color = C.Low, fontSize = 12.sp)
         }
     }
 }
@@ -147,7 +147,11 @@ fun ProfilePicker(onManage: () -> Unit) {
     }
 
     Box(Modifier.fillMaxSize().background(C.Bg), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(26.dp)) {
+        Column(
+            // En el celular acostado no cabe todo: se puede deslizar
+            if (LocalCompact.current) Modifier.verticalScroll(rememberScrollState()).padding(vertical = 24.dp) else Modifier,
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(26.dp),
+        ) {
             Text("¿Quién está viendo?", color = C.Hi, fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(22.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.paneWidth(820.dp).padding(horizontal = 12.dp)) {
                 list.forEachIndexed { i, p ->
@@ -157,13 +161,13 @@ fun ProfilePicker(onManage: () -> Unit) {
                 }
                 ProfileTile(Profiles.GUEST) { Profiles.select(Profiles.GUEST) }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Pill(if (keep) "Recordar en esta tele: sí" else "Recordar en esta tele: no", keep, { keep = !keep })
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(horizontal = 12.dp)) {
+                Pill(if (keep) "Recordar en este aparato: sí" else "Recordar en este aparato: no", keep, { keep = !keep }, Modifier.align(Alignment.CenterVertically))
                 ActionButton("Entrar con PIN", { privatePin = true }, icon = Icons.Filled.Lock)
                 ActionButton("Administrar perfiles", onManage, icon = Icons.Filled.Edit)
             }
             if (msg.isNotEmpty()) Text(msg, color = C.Warn, fontSize = 13.sp)
-            Text("Invitado no guarda nada: ni lo que ves, ni tu lista.", color = C.Low, fontSize = 12.sp)
+            Text("Invitado no guarda nada: ni lo que ves, ni lo que guardas.", color = C.Low, fontSize = 12.sp)
         }
     }
 
@@ -228,7 +232,7 @@ fun PinDialog(title: String, sub: String = "", onCancel: () -> Unit, onDone: (St
                     }
                 }
             }
-            Text("También puedes usar los números del control", color = C.Low, fontSize = 11.sp)
+            Text("También puedes usar los números del control", color = C.Low, fontSize = 12.sp)
         }
     }
     LaunchedEffect(Unit) { delay(80); runCatching { fr.requestFocus() } }
@@ -478,7 +482,7 @@ fun DevicesSection() {
     val rscope = androidx.compose.runtime.rememberCoroutineScope()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Aparatos con CineCasa en tu hogar. Para agregar uno nuevo no hace falta escribir la contraseña: solo un código.", color = C.Mid, fontSize = 13.sp)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Wrap {
             ActionButton("Agregar aparato", { addOpen = true }, icon = Icons.Filled.Add, primary = true)
             ActionButton("Nombre de este aparato: ${Cloud.deviceName}", { rename = true }, icon = Icons.Filled.Edit)
         }
@@ -486,7 +490,7 @@ fun DevicesSection() {
             Row(Modifier.fillMaxWidth().background(C.Panel2, RoundedCornerShape(10.dp)).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(d.name + if (d.id == Cloud.deviceId) "  (este)" else "", color = C.Hi, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                    Text("${d.model} · versión ${d.version} · conectado ${fmt.format(Date(d.seen))}", color = C.Low, fontSize = 11.sp)
+                    Text("${d.model} · versión ${d.version} · conectado ${fmt.format(Date(d.seen))}", color = C.Low, fontSize = 12.sp)
                 }
                 if (d.id != Cloud.deviceId) Pill("Quitar", false, { toRemove = d })
             }

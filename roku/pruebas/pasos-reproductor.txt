@@ -1,0 +1,25 @@
+# Película: ficha, reproducir, saltar, salir. Canal en vivo: entrar, cambiar y salir.
+w 2
+k ok
+w 4
+k ok
+w 4
+k ok
+w 2
+k right right right
+w 0.3
+s p1-pelicula
+k back back back
+w 2
+k left down ok
+w 6
+k ok
+w 1
+k ok
+w 2
+s p2-vivo
+k up
+w 2
+s p3-vivo-cambio
+k back
+w 2

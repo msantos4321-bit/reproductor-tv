@@ -26,19 +26,16 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.neverEqualPolicy
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.filled.Fullscreen
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.material.icons.filled.GridView
-import androidx.media3.common.PlaybackException
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.media3.common.Player
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -56,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
+import androidx.tv.material3.LocalContentColor
 
 import androidx.tv.material3.Text
 import com.mauricio.cinecasa.data.Catalog
@@ -64,6 +62,8 @@ import com.mauricio.cinecasa.data.EpgItem
 import com.mauricio.cinecasa.data.Library
 import com.mauricio.cinecasa.data.Repo
 import com.mauricio.cinecasa.data.TextUtil
+import com.mauricio.cinecasa.data.nowPlaying
+import com.mauricio.cinecasa.data.upNext
 import kotlinx.coroutines.delay
 
 const val FAVS = "__fav"
@@ -74,23 +74,36 @@ fun channelsFor(cat: String, c: Catalog, favs: List<Int>, recent: List<Int>): Li
     FAVS -> favs.mapNotNull { c.channelById[it] }.filter { c.visibleCat(it.cat) }
     RECENT -> recent.mapNotNull { c.channelById[it] }.filter { c.visibleCat(it.cat) }
     ALLCH -> c.visChannels
-    else -> c.visChannels.filter { it.cat == cat }
+    else -> c.channelsIn(cat)
 }
 
 /** Guía corta (ahora / después) que se pide solo cuando el canal se queda en pantalla. */
 @Composable
 fun rememberEpg(ch: Channel, delayMs: Long = 350): List<EpgItem> {
-    val st by produceState(initialValue = emptyList<EpgItem>(), ch.id) {
+    // Por canal: al cambiar, no se queda en pantalla el programa del anterior.
+    // Siempre avisa al guardar: aunque la lista sea la misma, «ahora» pudo cambiar de programa.
+    var list by remember(ch.id) { mutableStateOf(emptyList<EpgItem>(), neverEqualPolicy()) }
+    LaunchedEffect(ch.id) {
         delay(delayMs)
-        value = Repo.epg(ch.id)
-        while (true) { // refresca cuando termina el programa
-            val end = value.firstOrNull()?.end ?: (System.currentTimeMillis() + 10 * 60_000)
-            delay((end - System.currentTimeMillis()).coerceIn(30_000, 15 * 60_000))
-            value = Repo.epg(ch.id)
+        while (true) {
+            list = Repo.epg(ch.id)
+            // Se refresca cuando termina el programa o empieza el siguiente; sin guía, se pregunta de nuevo pronto
+            val t = System.currentTimeMillis()
+            val change = listOfNotNull(list.nowPlaying(t)?.end, list.upNext(t)?.start).minOrNull() ?: (t + 60_000)
+            delay((change - t).coerceIn(30_000, 15 * 60_000))
         }
     }
-    return st
+    return list
 }
+
+/** ¿Hay una grabación en curso? Entonces no se abren vistas previas: usarían otra pantalla de la cuenta y podrían cortarla. */
+@Composable
+fun rememberRecording(): Boolean {
+    val recs by com.mauricio.cinecasa.data.Recorder.list.collectAsState()
+    return recs.any { it.recording }
+}
+
+const val PREVIEW_PAUSED = "Vista previa en pausa: se está grabando"
 
 @Composable
 fun LiveScreen(sportsOnly: Boolean = false) {
@@ -104,41 +117,24 @@ fun LiveScreen(sportsOnly: Boolean = false) {
     val sportsIds = remember(c) { com.mauricio.cinecasa.data.SportsCats.ids(c) }
     val hideSports = !sportsOnly && com.mauricio.cinecasa.data.Prefs.sportsHideFromLive && sportsIds.isNotEmpty()
     val base = remember(c, sportsIds, sportsOnly, hideSports) {
-        when { sportsOnly -> c.visChannels.filter { it.cat in sportsIds }; hideSports -> c.visChannels.filter { it.cat !in sportsIds }; else -> c.visChannels }
+        when { sportsOnly -> c.channelsIn(sportsIds); hideSports -> c.channelsOutside(sportsIds); else -> c.visChannels }
     }
     var cat by remember { mutableStateOf((nav.state["${pre}_cat"] as? String) ?: if (favs.isNotEmpty() && !sportsOnly) FAVS else ALLCH) }
     var focusedCh by remember { mutableStateOf<Channel?>(null) }
     var recCh by remember { mutableStateOf<Channel?>(null) }
     val chState = remember(cat) { nav.state.getOrPut("${pre}_list_$cat") { LazyListState() } as LazyListState }
     val firstFr = remember { FocusRequester() }
-    val ctx = LocalContext.current
 
     // Vista previa: al detenerte en un canal, se reproduce en chico a la derecha
-    val preview = remember { buildPlayer(ctx, live = true) }
-    var previewCh by remember { mutableStateOf<Channel?>(null) }
-    var previewReady by remember { mutableStateOf(false) }
-    var previewFail by remember { mutableStateOf(false) }
-    var previewTry by remember { mutableIntStateOf(0) }
-    DisposableEffect(Unit) {
-        val l = object : Player.Listener {
-            override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_READY) previewReady = true }
-            override fun onPlayerError(error: PlaybackException) {
-                val ch = previewCh ?: return
-                if (previewTry < 1) { previewTry++; liveMediaItem(ch, previewTry)?.let { preview.setMediaItem(it); preview.prepare() } }
-                else previewFail = true
-            }
-        }
-        preview.addListener(l)
-        onDispose { preview.removeListener(l); preview.release() }
-    }
-    LaunchedEffect(focusedCh) {
+    val preview = rememberLiveSession()
+    val recording = rememberRecording()
+    LaunchedEffect(focusedCh, recording) {
         val ch = focusedCh ?: return@LaunchedEffect
-        if (ch.id == previewCh?.id && preview.playbackState != Player.STATE_IDLE) return@LaunchedEffect
+        if (recording) { preview.stop(); return@LaunchedEffect }
+        if (ch.id == preview.channel?.id && preview.player.playbackState != Player.STATE_IDLE) return@LaunchedEffect
         preview.stop()
-        previewReady = false; previewFail = false
         delay(650) // solo si te detienes en el canal
-        previewCh = ch; previewTry = 0
-        liveMediaItem(ch)?.let { preview.setMediaItem(it); preview.prepare(); preview.playWhenReady = true }
+        preview.play(ch)
     }
 
     val cats = remember(c, favs, recent, sportsIds, sportsOnly, hideSports) {
@@ -155,7 +151,7 @@ fun LiveScreen(sportsOnly: Boolean = false) {
             }
         }
     }
-    val counts = remember(c) { c.visChannels.groupingBy { it.cat }.eachCount() }
+    val counts = remember(c) { c.channelCounts }
     val list = remember(c, cat, favs, recent, base) { if (cat == ALLCH) base else channelsFor(cat, c, favs, recent) }
 
     if (c.channels.isEmpty() || (sportsOnly && base.isEmpty())) {
@@ -167,15 +163,16 @@ fun LiveScreen(sportsOnly: Boolean = false) {
 
     if (LocalCompact.current) {
         // Celular: el canal que tocas se ve arriba (como YouTube/Apple TV); toca el video para verlo en grande
-        val pc = previewCh
+        val pc = if (recording) focusedCh else preview.channel
         fun full() { val i = list.indexOfFirst { it.id == pc?.id }; if (pc != null) { preview.stop(); nav.playLive(if (i >= 0) list else listOf(pc), i.coerceAtLeast(0)) } }
         val video: @Composable (Modifier) -> Unit = { m ->
             Box(m.clip(RoundedCornerShape(14.dp)).background(Color.Black).clickable { full() }, contentAlignment = Alignment.Center) {
-                if (pc != null && !previewFail) MiniVideo(preview, Modifier.fillMaxSize())
+                if (pc != null && !recording && !preview.failed) MiniVideo(preview.player, Modifier.fillMaxSize())
                 if (pc == null) Text("Toca un canal para verlo aquí", color = Color(0xFFA1A1A6), fontSize = 14.sp)
-                else if (!previewReady || previewFail) {
+                else if (recording || !preview.ready || preview.failed) {
                     Img(pc.icon, Modifier.fillMaxSize(0.4f), ContentScale.Fit)
-                    if (previewFail) Text("No se pudo abrir el canal", color = Color(0xFFFFD60A), fontSize = 12.sp, modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp))
+                    if (recording) Text(PREVIEW_PAUSED, color = Color(0xFFD1D1D6), fontSize = 12.sp, modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp))
+                    else if (preview.failed) Text("No se pudo abrir el canal", color = Color(0xFFFFD60A), fontSize = 12.sp, modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp))
                     else Spinner(Modifier.align(Alignment.BottomEnd).padding(8.dp), 22.dp)
                 }
                 if (pc != null) Icon(Icons.Filled.Fullscreen, "Pantalla completa", Modifier.align(Alignment.TopEnd).padding(8.dp).size(26.dp), tint = Color.White)
@@ -184,6 +181,7 @@ fun LiveScreen(sportsOnly: Boolean = false) {
         val listUi: @Composable (Modifier) -> Unit = { m ->
             Column(m) {
                 androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 8.dp)) {
+                    item("guia") { Pill("Guía", false, { preview.stop(); nav.state["guide_cat"] = cat; nav.go(Route.Guide) }, icon = Icons.Filled.CalendarMonth) }
                     items(cats.filter { (id, _) -> when (id) { FAVS -> favs.isNotEmpty(); RECENT -> recent.isNotEmpty(); ALLCH -> true; else -> (counts[id] ?: 0) > 0 } }, key = { it.first }) { (id, name) ->
                         Pill(name, cat == id, { cat = id; nav.state["${pre}_cat"] = id })
                     }
@@ -227,6 +225,7 @@ fun LiveScreen(sportsOnly: Boolean = false) {
         ) {
             item { Text(if (sportsOnly) "Canales de deportes" else "TV en vivo", color = C.Hi, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 10.dp, bottom = 10.dp)) }
             item {
+                ActionButton("Guía", { preview.stop(); nav.state["guide_cat"] = cat; nav.go(Route.Guide) }, Modifier.fillMaxWidth().padding(bottom = 6.dp), icon = Icons.Filled.CalendarMonth)
                 ActionButton("Pantalla múltiple", { preview.stop(); nav.state.remove("mv_slots"); nav.go(Route.MultiView(list, focusedCh)) }, Modifier.fillMaxWidth().padding(bottom = 10.dp), icon = Icons.Filled.GridView)
             }
             items(cats, key = { it.first }) { (id, name) ->
@@ -250,7 +249,11 @@ fun LiveScreen(sportsOnly: Boolean = false) {
                             if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && e.key == androidx.compose.ui.input.key.Key.DirectionRight) { recCh = ch; true } else false
                         },
                     onFocused = { focusedCh = ch },
-                    onLongClick = { Library.toggleFavChannel(ch.id) },
+                    onLongClick = {
+                        // En «Favoritos», quitarlo borra la fila donde estás: el foco pasa a la vecina
+                        if (cat == FAVS) mem.removing(list.map { "ch:$cat:${it.id}" }, "ch:$cat:${ch.id}", firstFr) { Library.toggleFavChannel(ch.id) }
+                        else Library.toggleFavChannel(ch.id)
+                    },
                 ) { preview.stop(); nav.playLive(list, i) }
             }
         }
@@ -260,12 +263,13 @@ fun LiveScreen(sportsOnly: Boolean = false) {
             if (ch != null) ChannelInfoPanel(ch, c.liveCatName[ch.cat].orEmpty(), onRecord = { recCh = ch }) {
                 // Vista previa 16:9
                 Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp)).background(Color.Black), contentAlignment = Alignment.Center) {
-                    if (previewCh?.id == ch.id && !previewFail) MiniVideo(preview, Modifier.fillMaxSize())
-                    if (previewCh?.id != ch.id || !previewReady || previewFail) {
+                    if (preview.channel?.id == ch.id && !preview.failed) MiniVideo(preview.player, Modifier.fillMaxSize())
+                    if (preview.channel?.id != ch.id || !preview.ready || preview.failed) {
                         Box(Modifier.fillMaxSize().background(C.Panel2), contentAlignment = Alignment.Center) {
                             Img(ch.icon, Modifier.fillMaxSize(0.5f), ContentScale.Fit)
-                            if (previewFail) Text("Vista previa no disponible", color = C.Low, fontSize = 11.sp, modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp))
-                            else if (previewCh?.id == ch.id) Spinner(Modifier.align(Alignment.BottomEnd).padding(8.dp), 22.dp)
+                            if (recording) Text(PREVIEW_PAUSED, color = C.Mid, fontSize = 12.sp, modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp))
+                            else if (preview.failed) Text("Vista previa no disponible", color = C.Low, fontSize = 12.sp, modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp))
+                            else if (preview.channel?.id == ch.id) Spinner(Modifier.align(Alignment.BottomEnd).padding(8.dp), 22.dp)
                         }
                     }
                 }
@@ -281,12 +285,14 @@ private fun ChannelInfoPanel(ch: Channel, catName: String, onRecord: () -> Unit,
     val epg = rememberEpg(ch, 300)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         video()
-        Text("OK para ver en pantalla completa · ► para grabar", color = C.Low, fontSize = 11.sp)
+        Text("OK para ver en pantalla completa · ► para grabar", color = C.Low, fontSize = 12.sp)
         Text(ch.name, color = C.Hi, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2)
         Text(listOfNotNull(if (ch.num > 0) "Canal ${ch.num}" else null, catName.ifBlank { null }, if (ch.archiveDays > 0) "Guarda ${ch.archiveDays} días" else null).joinToString(" · "), color = C.Low, fontSize = 12.sp)
         Spacer(Modifier.height(6.dp))
         if (epg.isEmpty()) Text("Sin guía de programación para este canal.", color = C.Low, fontSize = 13.sp)
-        epg.take(3).forEachIndexed { i, e ->
+        val now = System.currentTimeMillis()
+        epg.take(3).forEach { e ->
+            val i = if (e.start <= now) 0 else 1 // si la guía tiene un hueco, el siguiente no es «ahora»
             Column {
                 Text(
                     (if (i == 0) "AHORA  " else "${TextUtil.hhmm(e.start)}  ") + e.title,
@@ -296,7 +302,7 @@ private fun ChannelInfoPanel(ch: Channel, catName: String, onRecord: () -> Unit,
                 if (i == 0) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
                         ProgressBar(e.progress(), Modifier.width(180.dp))
-                        Text("  ${TextUtil.hhmm(e.start)}–${TextUtil.hhmm(e.end)}", color = C.Low, fontSize = 11.sp)
+                        Text("  ${TextUtil.hhmm(e.start)}–${TextUtil.hhmm(e.end)}", color = C.Low, fontSize = 12.sp)
                     }
                     if (e.desc.isNotBlank()) Text(e.desc, color = C.Mid, fontSize = 12.sp, maxLines = 4, overflow = TextOverflow.Ellipsis, lineHeight = 17.sp)
                 }
@@ -331,8 +337,8 @@ fun ChannelRow(ch: Channel, fav: Boolean, modifier: Modifier, selected: Boolean 
             Column(Modifier.weight(1f)) {
                 Text(ch.name, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val epg = rememberEpg(ch, 600)
-                epg.firstOrNull()?.let { e ->
-                    Text(e.title, fontSize = 11.sp, color = if (focused) Color(0xDDFFFFFF) else C.Low, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                epg.nowPlaying()?.let { e ->
+                    Text(e.title, fontSize = 12.sp, color = if (focused) Color(0xDDFFFFFF) else C.Low, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     ProgressBar(e.progress(), Modifier.fillMaxWidth().padding(top = 3.dp), 2.dp)
                 }
             }
@@ -358,7 +364,7 @@ private fun LiveCatItem(name: String, count: Int, selected: Boolean, modifier: M
     ) {
         Row(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(name, Modifier.weight(1f), fontSize = 13.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(count.toString(), fontSize = 11.sp, color = C.Low)
+            Text(count.toString(), fontSize = 12.sp, color = LocalContentColor.current)
         }
     }
 }
@@ -371,8 +377,8 @@ private fun PhoneNowPlaying(ch: Channel, catName: String, onRecord: () -> Unit, 
     Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(ch.name, color = C.Hi, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(epg.firstOrNull()?.let { "Ahora: " + it.title } ?: catName, color = C.Mid, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            epg.firstOrNull()?.let { ProgressBar(it.progress(), Modifier.fillMaxWidth(0.7f).padding(top = 4.dp)) }
+            Text(epg.nowPlaying()?.let { "Ahora: " + it.title } ?: catName, color = C.Mid, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            epg.nowPlaying()?.let { ProgressBar(it.progress(), Modifier.fillMaxWidth(0.7f).padding(top = 4.dp)) }
         }
         Icon(androidx.compose.material.icons.Icons.Filled.FiberManualRecord, "Grabar", Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable { onRecord() }.padding(10.dp), tint = Live)
         Icon(Icons.Filled.GridView, "Pantalla múltiple", Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable { nav.state.remove("mv_slots"); nav.go(Route.MultiView(listOf(ch), ch)) }.padding(8.dp), tint = C.Mid)

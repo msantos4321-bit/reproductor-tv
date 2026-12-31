@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="Spinner" extends="Group">
+  <children>
+    <Poster id="p" width="80" height="80" loadWidth="80" loadHeight="80" loadDisplayMode="scaleToFit" uri="pkg:/images/spinner.png" scaleRotateCenter="[40,40]" />
+    <Animation id="a" duration="1" repeat="true" easeFunction="linear">
+      <FloatFieldInterpolator key="[0.0, 1.0]" keyValue="[6.2832, 0.0]" fieldToInterp="p.rotation" />
+    </Animation>
+  </children>
+  <interface>
+    <field id="active" type="boolean" value="false" onChange="onActive" />
+  </interface>
+  <script type="text/brightscript" uri="Spinner.brs" />
+</component>

@@ -1,0 +1,14 @@
+# Guardar en una tele y que vuelva de la nube
+w 2
+k ok
+w 4
+k left down*4 ok
+w 5
+k down ok
+w 5
+k right right ok
+w 2
+k back back back
+w 1
+k up*9 ok
+w 2

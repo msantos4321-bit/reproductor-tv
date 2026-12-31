@@ -22,7 +22,7 @@ function spS(v as dynamic) as string
     if v = invalid then return ""
     t = type(v)
     if t = "roString" or t = "String" then return v
-    if t = "roInt" or t = "Integer" or t = "LongInteger" or t = "roLongInteger" then return Str(v).Trim()
+    if t = "roInteger" or t = "roInt" or t = "Integer" or t = "LongInteger" or t = "roLongInteger" then return Str(v).Trim()
     if t = "roFloat" or t = "Float" or t = "Double" or t = "roDouble" then
         if v = Int(v) then return Str(Int(v)).Trim()
         return Str(v).Trim()
@@ -134,10 +134,17 @@ function spDayKey(t as integer) as integer
 end function
 
 function spHHMM(t as integer) as string
-    d = spLocal(t)
+    return hora12(spLocal(t))
+end function
+
+' «5:00 pm»
+function hora12(d as object) as string
     hh = d.GetHours()
-    mi = d.GetMinutes()
-    return Right("0" + Str(hh).Trim(), 2) + ":" + Right("0" + Str(mi).Trim(), 2)
+    suf = "am"
+    if hh >= 12 then suf = "pm"
+    hh = hh mod 12
+    if hh = 0 then hh = 12
+    return Str(hh).Trim() + ":" + Right("0" + Str(d.GetMinutes()).Trim(), 2) + " " + suf
 end function
 
 ' «Hoy 19:30», «Mañana 13:00», «jue 27 17:00»

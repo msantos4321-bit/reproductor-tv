@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Botones con ícono en una fila. items = [{t, icon}] ; el primero es el principal (blanco) -->
+<component name="ButtonBar" extends="Group">
+  <interface>
+    <field id="items" type="array" onChange="build" />
+    <field id="index" type="integer" value="0" onChange="paint" />
+    <field id="chosen" type="integer" alwaysNotify="true" />
+  </interface>
+  <script type="text/brightscript" uri="Tema.brs" />
+  <script type="text/brightscript" uri="ButtonBar.brs" />
+</component>

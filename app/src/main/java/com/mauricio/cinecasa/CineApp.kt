@@ -23,6 +23,8 @@ class CineApp : Application(), ImageLoaderFactory {
             prev?.uncaughtException(t, e)
         }
         Repo.init(this)
+        com.mauricio.cinecasa.data.Fights.init(this)
+        com.mauricio.cinecasa.data.Alerts.init(this)
         crash.getString("last", null)?.let { text ->
             Thread {
                 if (com.mauricio.cinecasa.data.Cloud.reportCrash(text)) crash.edit().remove("last").apply()

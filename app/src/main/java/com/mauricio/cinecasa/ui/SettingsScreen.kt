@@ -20,6 +20,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -69,12 +70,19 @@ fun SettingsScreen() {
     var serverDlg by remember { mutableStateOf(false) }
     var checkDlg by remember { mutableStateOf(false) }
     val firstFr = remember { FocusRequester() }
+    // Quitar repetidos de miles de títulos: fuera del hilo principal y una vez por catálogo
+    val counts by produceState("Contando…", c) {
+        value = withContext(Dispatchers.Default) {
+            "%,d películas · %,d series · %,d canales".format(c.movies.distinctBy { it.id }.size, c.shows.distinctBy { it.id }.size, c.channels.distinctBy { it.id }.size)
+        }
+    }
 
     LaunchedEffect(Unit) {
         info = Repo.accountInfo()
         infoFailed = info == null
-        runCatching { firstFr.requestFocus() }
     }
+    // El foco se pide al entrar, sin esperar al proveedor: si no, brincaba cuando ya estabas en otra opción
+    LaunchedEffect(Unit) { delay(60); runCatching { firstFr.requestFocus() } }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = if (LocalCompact.current) 12.dp else 32.dp, end = if (LocalCompact.current) 12.dp else 32.dp, top = 28.dp, bottom = 60.dp),
@@ -83,7 +91,7 @@ fun SettingsScreen() {
         Text("Ajustes", color = C.Hi, fontSize = 26.sp, fontWeight = FontWeight.Bold)
         Section("¿Algo no funciona?") {
             Text("Revisa en un momento tu internet, tu activación, la liga de tu servidor y tu cuenta con el proveedor. Te dice en palabras qué falla y si es de la app o de tu proveedor.", color = C.Mid, fontSize = 13.sp)
-            ActionButton("Revisar mi servicio", { checkDlg = true }, primary = true)
+            ActionButton("Revisar mi servicio", { checkDlg = true }, if (isAdmin) Modifier else Modifier.focusRequester(firstFr), primary = true)
         }
         Section("Agregar otra tele o celular") {
             Text("Pon CineCasa en otro aparato de tu casa con tu misma cuenta, sin escribir contraseñas: abre la app en el aparato nuevo y escribe aquí el código que te muestra.", color = C.Mid, fontSize = 13.sp)
@@ -104,7 +112,7 @@ fun SettingsScreen() {
                 infoFailed -> Line("Estado", "No se pudo consultar ahora")
                 else -> Line("Estado", "Consultando…")
             }
-            Line("Catálogo", "${"%,d".format(c.movies.size)} películas · ${"%,d".format(c.shows.size)} series · ${"%,d".format(c.channels.size)} canales")
+            Line("Catálogo", counts)
             if (Prefs.lastRefresh > 0) Line("Actualizado", SimpleDateFormat("d MMM, HH:mm", Locale("es", "MX")).format(Date(Prefs.lastRefresh)))
             Wrap(Modifier.padding(top = 8.dp), 12.dp) {
                 ActionButton("Actualizar catálogo", { Repo.start(force = true) }, Modifier.focusRequester(firstFr), icon = Icons.Filled.Refresh)
@@ -279,7 +287,7 @@ fun SettingsScreen() {
     if (confirmLogout) {
         ConfirmDialog(
             title = "¿Cambiar de cuenta?",
-            message = "Se borrarán el servidor, usuario y contraseña de esta tele. Tu lista y lo que ibas viendo se conservan.",
+            message = "Se borrarán el servidor, usuario y contraseña de esta tele. Mi espacio y lo que ibas viendo se conservan.",
             confirm = "Sí, cambiar",
             onConfirm = { confirmLogout = false; Repo.logout() },
             onDismiss = { confirmLogout = false },

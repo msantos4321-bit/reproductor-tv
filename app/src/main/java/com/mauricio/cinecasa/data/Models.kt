@@ -108,6 +108,12 @@ data class EpgItem(val title: String, val desc: String, val start: Long, val end
         if (end <= start) 0f else ((now - start).toFloat() / (end - start)).coerceIn(0f, 1f)
 }
 
+/** El programa que está pasando justo ahora; null si la guía tiene un hueco. */
+fun List<EpgItem>.nowPlaying(at: Long = System.currentTimeMillis()): EpgItem? = firstOrNull { it.start <= at && it.end > at }
+
+/** El primero que todavía no empieza. */
+fun List<EpgItem>.upNext(at: Long = System.currentTimeMillis()): EpgItem? = firstOrNull { it.start > at }
+
 data class AccountInfo(
     val ok: Boolean,
     val status: String,
@@ -116,6 +122,8 @@ data class AccountInfo(
     val activeCons: Int,
     val formats: List<String>,
     val trial: Boolean,
+    /** El proveedor dijo claramente que no (cuenta vencida, bloqueada o con otra contraseña). */
+    val denied: Boolean = false,
 )
 
 /** Algo que se puede reproducir (película o episodio). */
@@ -130,4 +138,6 @@ data class PlayItem(
     val image: String,
     val season: Int = 0,
     val ep: Int = 0,
+    /** Es el último episodio de la serie: al terminarlo, la serie pasa a «Ya vistas». */
+    val last: Boolean = false,
 )

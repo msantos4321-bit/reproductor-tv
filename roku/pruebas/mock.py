@@ -179,8 +179,122 @@ PROFILES = [
 ]
 LIB = [{"scope": "p1", "kind": "team", "key": "nfl:3", "deleted": False, "data": {"lg": "nfl", "id": "3", "n": "Bears", "full": "Chicago Bears", "ab": "CHI", "logo": f"{B}/logo/CHI.png", "col": "0b1c3a"}}]
 PUTS = []
+SYNC = {}   # lo que la tele sube con cc_put se le devuelve con cc_get
 STATE = {"board": 0}
+AQUI = __file__.rsplit("/", 1)[0]
+# Escenario: se cambia en caliente escribiendo en /tmp/mockmode: (nada) | vacio | error | largo | miles
+def modo():
+    try:
+        return open("/tmp/mockmode").read().strip()
+    except OSError:
+        return ""
 
+
+def muestra(n):
+    return json.load(open(f"{AQUI}/muestras/{n}.json"))
+
+
+LARGO = "La increíble y verdaderamente interminable historia de un título que nunca acaba de decirse completo ni con dos renglones enteros de pantalla grande"
+GENEROS = ["Action & Adventure, Drama", "Comedy", "Drama", "Horror", "Comedia", "Drama / Romance", "Animation, Family", "Crime, Thriller"]
+TITULOS = ["La última frontera", "Noche en Tijuana", "El piloto", "Mar de fondo", "Casa sin puertas", "Río arriba", "El último round", "Sombras del norte",
+           "Vuelta a casa", "La gran apuesta", "Cielo rojo", "Los vecinos", "Código de honor", "Verano del 98", "La ruta", "Tierra firme"]
+
+
+def nombre(i, base="Película"):
+    n = TITULOS[(i - 1) % len(TITULOS)]
+    if i > len(TITULOS):
+        n += f" {(i - 1) // len(TITULOS) + 1}"
+    if modo() == "largo":
+        n = f"{n}: {LARGO}"
+    return n
+
+
+def movies():
+    return [{"name": nombre(i), "stream_id": 500 + i, "stream_icon": f"{B}/poster/P{i}.png", "added": str(NOW - i * 86400 * 2), "container_extension": "mp4", "year": "2026", "rating": str(5 + (i * 7) % 50 / 10)} for i in range(1, 31)]
+
+
+def series():
+    return [{"name": "Serie " + nombre(i + 3, "Serie"), "series_id": 700 + i, "cover": f"{B}/poster/S{i}.png", "last_modified": str(NOW - i * 86400 * 3), "genre": GENEROS[(0 if i < 5 else 2 if i < 9 else i) % len(GENEROS)], "rating": str(6 + i % 4), "plot": "Una familia de la frontera intenta salvar su negocio mientras todo cambia a su alrededor."} for i in range(1, 13)]
+
+
+def info(i, serie=False):
+    d = {"plot": "Un grupo de amigos cruza la ciudad en una sola noche para cumplir una promesa que nadie quiere romper. Lo que parecía sencillo se complica en cada esquina y los obliga a decidir qué están dispuestos a perder.",
+         "genre": GENEROS[i % len(GENEROS)], "duration": "01:52:00", "releasedate": "2026-03-14", "releaseDate": "2026-03-14", "rating": "7.8",
+         "cast": "Ana de la Reguera, Diego Luna, Eiza González, Tenoch Huerta, Gael García Bernal", "backdrop_path": [f"{B}/back/{i}.png"],
+         "movie_image": f"{B}/poster/P{i}.png", "cover": f"{B}/poster/S{i}.png"}
+    if modo() == "largo":
+        d["plot"] = d["plot"] * 6
+        d["cast"] = d["cast"] * 4
+        d["genre"] = "Action & Adventure, Science Fiction, Comedy, Drama, Documentary, Kids"
+    return d
+
+
+def canales():
+    out = [dict(s) for s in STREAMS]
+    if modo() == "largo":
+        for s in out:
+            s["name"] = s["name"] + " HD " + LARGO
+    if modo() == "miles":
+        for i in range(3000):
+            out.append({"num": 20 + i, "name": f"Canal {i + 1}", "stream_id": 5000 + i, "stream_icon": f"{B}/ch/{5000 + i}.png", "epg_channel_id": "", "category_id": str(1 + i % 3)})
+    return out
+
+
+def epg(sid, limit):
+    base = NOW - NOW % 1800 - 1800
+    if sid == "102":
+        return []
+    names = ["Noticiero de la tarde", "Cine de la semana", "Deportes en vivo", "La mesa de análisis", "Serie estelar", "Documental: el desierto", "Programa nocturno"]
+    out = []
+    t = base
+    for i in range(min(limit, 48)):
+        dur = [1800, 3600, 5400, 1800, 7200, 3600][(i + int(sid)) % 6]
+        n = names[(i + int(sid)) % len(names)]
+        if modo() == "largo":
+            n = n + " " + LARGO
+        if sid == "104" and i == 2:
+            n = "NFL: Eagles at Cowboys"
+        out.append({"title": b64(n), "description": b64("Programa de ejemplo con una descripción de dos renglones para ver cómo se acomoda en la guía."), "start_timestamp": str(t), "stop_timestamp": str(t + dur)})
+        t += dur
+    return out
+
+
+def libreria():
+    if modo() == "vacio":
+        return []
+    out = list(LIB)
+
+    def add(kind, key, data):
+        out.append({"scope": "p1", "kind": kind, "key": key, "deleted": False, "data": data})
+
+    ms = NOW * 1000
+    add("progress", "movie:503", {"kind": "movie", "id": 503, "sid": 0, "t": nombre(3), "st": "2026", "img": f"{B}/poster/P3.png", "pos": 2530000, "dur": 6720000, "up": ms - 1000, "s": 0, "e": 0})
+    add("progress", "episode:7012", {"kind": "episode", "id": 7012, "sid": 701, "t": "Serie " + nombre(4), "st": "T1 E2", "img": f"{B}/poster/S1.png", "pos": 900000, "dur": 2700000, "up": ms - 5000, "s": 1, "e": 2})
+    for i in range(1, 10):
+        add("mylist", f"series:{700 + i}", {"kind": "series", "id": 700 + i, "title": series()[i - 1]["name"], "image": f"{B}/poster/S{i}.png", "added": ms - i * 1000})
+    for i in [1, 2, 4, 5, 9, 10, 12, 17, 3, 8, 13]:
+        add("mylist", f"movie:{500 + i}", {"kind": "movie", "id": 500 + i, "title": nombre(i), "image": f"{B}/poster/P{i}.png", "added": ms - i * 2000})
+    for c in (103, 101, 104):
+        add("favch", str(c), {"f": True})
+    add("watched", "7011", {"w": True})
+    if modo() == "sinseries":
+        out = [x for x in out if x["data"] and x["data"].get("kind") != "series" and not x["key"].startswith(("series:", "episode:"))]
+    return out
+
+
+def arte(w, h, seed, text):
+    d5 = hashlib.md5(seed.encode()).digest()
+    im = Image.new("RGB", (w, h), (d5[0] // 2 + 30, d5[1] // 2 + 30, d5[2] // 2 + 40))
+    d = ImageDraw.Draw(im)
+    d.ellipse((w // 4, h // 8, w * 5 // 4, h * 5 // 8), fill=(d5[3] // 2 + 60, d5[4] // 2 + 60, d5[5] // 2 + 60))
+    try:
+        f = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", w // 8)
+    except Exception:
+        f = ImageFont.load_default()
+    d.text((w // 12, h * 3 // 4), text, fill="white", font=f)
+    b = io.BytesIO()
+    im.save(b, "PNG")
+    return b.getvalue()
 
 def logo_png(text, seed):
     h = hashlib.md5(seed.encode()).digest()
@@ -218,6 +332,29 @@ class H(BaseHTTPRequestHandler):
         u = urlparse(self.path)
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
         LOG.write("GET " + self.path + "\n"); LOG.flush()
+        m = modo()
+        if m == "sinred":
+            self.close_connection = True
+            return
+        if u.path.startswith("/poster/"):
+            n = u.path.split("/")[-1].replace(".png", "")
+            return self.send(arte(232, 348, n, n), ctype="image/png")
+        if u.path.startswith("/back/"):
+            return self.send(arte(960, 540, "b" + u.path, ""), ctype="image/png")
+        if "/sports/mma/ufc/" in u.path:
+            return self.send({"events": [] if m == "vacio" else muestra("ufc")}, 500 if m == "error" else 200)
+        if "/sports/mma/pfl/" in u.path:
+            return self.send({"events": [] if m == "vacio" else [muestra("pfl")]}, 500 if m == "error" else 200)
+        if "eventsseason.php" in u.path:
+            ev = muestra("box-temporada") if q.get("s") == "2027" and m != "vacio" else {"events": None}
+            return self.send(ev, 500 if m == "error" else 200)
+        if u.path == "/w/api.php":
+            w = muestra("box-wiki")
+            want = q.get("gsrsearch", "").replace(" boxer", "")
+            for v in w.values():
+                if (v.get("query", {}).get("pages") or [{}])[0].get("title", "").startswith(want):
+                    return self.send(v)
+            return self.send({"batchcomplete": True})
         if u.path.startswith("/logo/") or u.path.startswith("/ch/"):
             name = u.path.split("/")[-1].replace(".png", "")
             return self.send(logo_png(name[:4], u.path), ctype="image/png")
@@ -251,25 +388,37 @@ class H(BaseHTTPRequestHandler):
             a = q.get("action", "")
             if a == "":
                 return self.send({"user_info": {"auth": 1, "status": "Active"}, "server_info": {}})
+            if m == "error":
+                return self.send({"error": "x"}, 500)
+            c = q.get("category_id")
+            if m == "lento" and a in ("get_vod_streams", "get_series", "get_live_streams"):
+                time.sleep(7)
+            if m == "sininfo" and a in ("get_vod_info", "get_series_info"):
+                return self.send([])
             if a == "get_live_categories":
                 return self.send(CATS)
-            if a == "get_live_streams":
-                c = q.get("category_id")
-                return self.send([s for s in STREAMS if not c or s["category_id"] == c])
             if a == "get_vod_categories" or a == "get_series_categories":
-                return self.send([{"category_id": "9", "category_name": "Estrenos"}])
+                return self.send([{"category_id": str(9 + i), "category_name": n} for i, n in enumerate(["Estrenos", "Acción", "Comedia", "Drama", "Terror", "Infantiles", "Clásicos del cine mexicano", "Documentales"])])
+            if m == "vacio":
+                return self.send([])
+            if a == "get_live_streams":
+                return self.send([s for s in canales() if not c or s["category_id"] == c])
             if a == "get_vod_streams":
-                return self.send([{"name": f"Película {i}", "stream_id": 500 + i, "stream_icon": f"{B}/ch/P{i}.png", "added": str(NOW - i * 86400 * 2), "container_extension": "mp4", "year": "2026"} for i in range(1, 9)])
+                return self.send(movies())
             if a == "get_series":
-                return self.send([{"name": f"Serie {i}", "series_id": 700 + i, "cover": f"{B}/ch/S{i}.png", "last_modified": str(NOW - i * 86400 * 3), "genre": "Drama"} for i in range(1, 6)])
-            if a == "get_short_epg":
-                sid = q.get("stream_id")
-                lst = []
-                if sid == "104":
-                    lst = [{"title": b64("NFL: Eagles at Cowboys"), "description": b64("Thanksgiving Day"), "start_timestamp": str(NOW + 2 * 3600), "stop_timestamp": str(NOW + 6 * 3600)}]
-                else:
-                    lst = [{"title": b64("Noticiero"), "description": b64(""), "start_timestamp": str(NOW), "stop_timestamp": str(NOW + 3600)}]
-                return self.send({"epg_listings": lst})
+                return self.send(series())
+            if a == "get_vod_info":
+                i = int(q.get("vod_id", "501")) - 500
+                return self.send({"info": info(i), "movie_data": {"container_extension": "mp4", "stream_id": 500 + i}})
+            if a == "get_series_info":
+                sid = int(q.get("series_id", "701"))
+                eps = {}
+                for se in (1, 2, 3):
+                    eps[str(se)] = [{"id": str(sid * 10 + (se - 1) * 8 + e), "episode_num": e, "title": nombre(e + se), "container_extension": "mp4",
+                                     "info": {"duration": "45 min", "plot": "En este capítulo todo se complica cuando aparece alguien del pasado.", "movie_image": f"{B}/back/e{se}{e}.png"}} for e in range(1, 9)]
+                return self.send({"info": info(sid - 700, True), "episodes": eps})
+            if a in ("get_short_epg", "get_simple_data_table"):
+                return self.send({"epg_listings": epg(q.get("stream_id", "101"), int(q.get("limit", "48")))})
             return self.send([])
         self.send({"error": "404"}, 404)
 
@@ -290,15 +439,31 @@ class H(BaseHTTPRequestHandler):
         if fn == "cc_get":
             sc = body.get("p_scopes", [])
             if "_" in sc:
-                return self.send(PROFILES)
-            return self.send(LIB if "p1" in sc else [])
+                return self.send([] if modo() == "sinperfil" else PROFILES)
+            out = [x for x in libreria() if (x["scope"], x["kind"], x["key"]) not in SYNC] if "p1" in sc else []
+            out += [x for x in SYNC.values() if x["scope"] in sc and not x.get("deleted")]
+            return self.send(out)
         if fn == "cc_put":
             PUTS.extend(body.get("p_items", []))
+            for it in body.get("p_items", []):
+                SYNC[(it.get("scope"), it.get("kind"), it.get("key"))] = it
             for it in body.get("p_items", []):
                 LOG.write("PUT " + json.dumps(it) + "\n"); LOG.flush()
             return self.send(True)
         if fn in ("cc_pair_new2", "cc_pair_new"):
             return self.send("123456")
+        if fn == "cc_lic_help":
+            return self.send({"help_phone": "6640000000", "seller": "Vendedor de prueba"})
+        if fn == "cc_trial_auto":
+            return self.send({"result": "ok", "code": "CC-PRUE-BA01"})
+        # emparejar por QR: se aprueba poniendo el modo «aprobar»
+        prov = {"server": "http://127.0.0.1:8099", "user": "demo", "pass": "demo"}
+        if fn in ("cc_pair_get2", "cc_pair_get"):
+            return self.send(dict(prov, status="ok") if modo() == "aprobar" else {"status": "wait"})
+        if fn == "cc_pair_request":
+            return self.send(True)
+        if fn == "cc_pair_poll":
+            return self.send(dict(prov, hh="HH", hs="SS", lic="CC-TEST-0001") if modo() == "aprobar" else None)
         return self.send(None)
 
 

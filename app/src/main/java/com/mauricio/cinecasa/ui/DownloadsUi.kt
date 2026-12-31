@@ -26,6 +26,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.remember
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -79,11 +82,21 @@ fun EpisodeDownloadPill(item: PlayItem?) {
 @Composable
 fun DownloadsScreen() {
     val nav = LocalNav.current
-    val list by Downloads.list.collectAsState()
+    val all by Downloads.list.collectAsState()
+    val me by com.mauricio.cinecasa.data.Profiles.current.collectAsState()
+    val cat by com.mauricio.cinecasa.data.Repo.catalog.collectAsState()
+    val kids = me?.kids == true
+    val list = remember(all, kids, cat) { Downloads.forProfile(all, kids, cat) }
     val prog by Library.progress.collectAsState()
     LaunchedEffect(Unit) { while (true) { Downloads.refresh(); delay(2000) } }
-    val recs by com.mauricio.cinecasa.data.Recorder.list.collectAsState()
+    val allRecs by com.mauricio.cinecasa.data.Recorder.list.collectAsState()
+    val recs = remember(allRecs, kids, cat) { com.mauricio.cinecasa.data.Recorder.forProfile(allRecs, kids, cat) }
     val hasRecs = recs.any { it.status != com.mauricio.cinecasa.data.Recorder.CANCELED }
+    val mem = remember { nav.memory("downloads") }
+    val firstFr = remember { FocusRequester() }
+    val sorted = list.sortedByDescending { it.added }
+    // Al borrar, el foco pasa a la descarga vecina en vez de perderse
+    fun remove(key: String) = mem.removing(sorted.map { "dl:${it.key}:x" }, "dl:$key:x", firstFr) { Downloads.remove(key) }
 
     if (list.isEmpty() && !hasRecs) {
         CenterMessage(
@@ -95,15 +108,16 @@ fun DownloadsScreen() {
         return
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 28.dp, end = 28.dp, top = 26.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (hasRecs) item("recs") { RecordingsSection(LocalCompact.current) }
+        if (hasRecs) item("recs") { RecordingsSection(LocalCompact.current, mem, firstFr) }
         if (list.isNotEmpty()) item {
             Column(Modifier.padding(bottom = 8.dp)) {
                 Text("Descargas", color = C.Hi, fontSize = 26.sp, fontWeight = FontWeight.Bold)
                 Text("Espacio libre en este aparato: ${bytes(Downloads.freeBytes())}", color = C.Low, fontSize = 12.sp)
             }
         }
-        items(list.sortedByDescending { it.added }, key = { it.key }) { d ->
+        items(sorted, key = { it.key }) { d ->
             if (LocalCompact.current) { CompactDownloadRow(d, list, prog, nav); return@items }
+            val first = !hasRecs && d === sorted.first()
             Row(
                 Modifier.fillMaxWidth().background(C.Panel, RoundedCornerShape(12.dp)).padding(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -133,12 +147,14 @@ fun DownloadsScreen() {
                         val items = group.map { PlayItem(it.key, it.kind, it.id, it.seriesId, Downloads.localUri(it.key) ?: "", it.title, it.subtitle, it.image, it.season, it.ep) }
                         val idx = items.indexOfFirst { it.key == d.key }.coerceAtLeast(0)
                         nav.play(items, idx, prog[d.key]?.pos ?: 0L)
-                    }, primary = true, icon = Icons.Filled.PlayArrow)
-                    ActionButton(if (d.finished || d.failed) "Borrar" else "Cancelar", { Downloads.remove(d.key) }, icon = Icons.Filled.Delete)
+                    }, Modifier.rememberFocus(mem, "dl:${d.key}:ver").then(if (first) Modifier.focusRequester(firstFr) else Modifier), primary = true, icon = Icons.Filled.PlayArrow)
+                    ActionButton(if (d.finished || d.failed) "Borrar" else "Cancelar", { remove(d.key) },
+                        Modifier.rememberFocus(mem, "dl:${d.key}:x").then(if (first && !d.finished) Modifier.focusRequester(firstFr) else Modifier), icon = Icons.Filled.Delete)
                 }
             }
         }
     }
+    if (!LocalCompact.current) RestoreFocus(mem, firstFr)
 }
 
 

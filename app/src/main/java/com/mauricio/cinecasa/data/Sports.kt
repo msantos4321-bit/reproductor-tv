@@ -363,33 +363,92 @@ object Sports {
         "tudn" to listOf("tudn"), "univision" to listOf("univision"), "telemundo" to listOf("telemundo"), "unimas" to listOf("unimas"),
     )
 
+    private fun hasWord(text: String, w: String) = w.isNotBlank() && " $text ".contains(" $w ")
+
+    /** Los dos apellidos, o el nombre completo de uno, como palabras enteras: «Costa» también es «Costa Rica». */
+    private fun namesFight(text: String, ev: SpEvent): Boolean {
+        val a = TextUtil.norm(ev.h.n); val b = TextUtil.norm(ev.a.n)
+        if (a != b && hasWord(text, a) && hasWord(text, b)) return true
+        return listOf(ev.h, ev.a).map { TextUtil.norm(it.full) }.any { it.contains(' ') && hasWord(text, it) }
+    }
+
+    private val fightWords = Regex("\\b(ufc|pfl|mma|box|boxeo|boxing|ppv|peleas?|combates?)\\b")
+
+    /** Una pelea: 100 = los nombres; 50 a 35 = la cadena o la empresa; 20 = un solo apellido, que suele ser casualidad. */
+    private fun fightScore(name: String, ev: SpEvent, net: Boolean, sport: Boolean): Int {
+        if (namesFight(name, ev)) return 100
+        val one = listOf(ev.h, ev.a).any { hasWord(name, TextUtil.norm(it.n)) }
+        val fight = fightWords.containsMatchIn(name)
+        return when {
+            net && !sport -> 25
+            net -> if (one && fight) 50 else if (one) 35 else 40
+            one && sport -> 20
+            else -> 0
+        }
+    }
+
+    /** Cadenas de TV (CBS, FOX, ESPN…) del partido, como expresiones de palabra completa. */
+    private fun netsOf(ev: SpEvent): List<Regex> =
+        ev.tv.map { TextUtil.norm(it) }.flatMap { k -> tvAlias.entries.firstOrNull { (a, _) -> k == a || k.startsWith(a) }?.value ?: listOf(k) }.filter { it.length >= 3 }
+            .map { Regex("(^|[^a-z0-9])" + Regex.escape(it) + "([^a-z0-9+]|$)") }
+
     /** Canales que probablemente pasan el partido, del más probable al menos. */
     fun channelsFor(ev: SpEvent, c: Catalog, sportsCats: Set<String>): List<Channel> {
+        if (ev.sp == "mma") {
+            val nets = netsOf(ev)
+            val hits = epgHits[ev.key].orEmpty().toSet()
+            return c.visChannels.map { ch ->
+                val s = fightScore(ch.norm, ev, nets.any { it.containsMatchIn(ch.norm) }, c.channelInAny(ch.id, sportsCats))
+                ch to if (ch.id in hits) maxOf(s, 90) else s
+            }.filter { it.second > 0 }.sortedByDescending { it.second }.map { it.first }.take(12)
+        }
         val hw = words(ev.h); val aw = words(ev.a)
         val scored = mutableMapOf<Int, Int>()
         for (ch in c.visChannels) {
             val n = ch.norm
             val sh = hw.any { n.contains(it) }; val sa = aw.any { n.contains(it) }
             var s = 0
-            if (sh && sa) s = 100 else if (sh || sa) s = if (ch.cat in sportsCats) 60 else 0
+            if (sh && sa) s = 100 else if (sh || sa) s = if (c.channelInAny(ch.id, sportsCats)) 60 else 0
             if (s > 0) scored[ch.id] = maxOf(scored[ch.id] ?: 0, s)
         }
         epgHits[ev.key]?.forEach { id -> scored[id] = maxOf(scored[id] ?: 0, 90) }
         // Cadenas de TV (CBS, FOX, ESPN…) solo dentro de deportes o si el nombre es claro
-        val nets = ev.tv.map { TextUtil.norm(it) }.flatMap { k -> tvAlias.entries.firstOrNull { (a, _) -> k == a || k.startsWith(a) }?.value ?: listOf(k) }.filter { it.length >= 3 }
-        if (nets.isNotEmpty()) for (ch in c.visChannels) {
+        val res = netsOf(ev)
+        if (res.isNotEmpty()) for (ch in c.visChannels) {
             if (ch.id in scored) continue
             val n = " " + ch.norm + " "
-            if (nets.any { Regex("(^|[^a-z0-9])" + Regex.escape(it) + "([^a-z0-9+]|$)").containsMatchIn(n) }) scored[ch.id] = if (ch.cat in sportsCats) 40 else 25
+            if (res.any { it.containsMatchIn(n) }) scored[ch.id] = if (c.channelInAny(ch.id, sportsCats)) 40 else 25
         }
         return scored.entries.sortedByDescending { it.value }.mapNotNull { c.channelById[it.key] }.take(12)
+    }
+
+    /** Resultados ya calculados de [channelsFor]; se tiran al cambiar el catálogo. */
+    private var chanMemoFor: Catalog? = null
+    private val chanMemo = HashMap<String, List<Channel>>()
+    private fun chanKey(ev: SpEvent, cats: Set<String>) = "${ev.key}|${ev.tv}|${cats.hashCode()}|${epgHits[ev.key]?.size ?: -1}"
+
+    /** Lo ya calculado, para mostrarlo sin esperar; null si todavía no se busca. */
+    fun channelsReady(ev: SpEvent, c: Catalog, sportsCats: Set<String>): List<Channel>? =
+        synchronized(chanMemo) { if (chanMemoFor === c) chanMemo[chanKey(ev, sportsCats)] else null }
+
+    /** Igual que [channelsFor], pero fuera del hilo principal: con miles de canales congelaba la pantalla. */
+    suspend fun findChannels(ev: SpEvent, c: Catalog, sportsCats: Set<String>): List<Channel> {
+        channelsReady(ev, c, sportsCats)?.let { return it }
+        return withContext(Dispatchers.Default) {
+            channelsFor(ev, c, sportsCats).also { l ->
+                synchronized(chanMemo) {
+                    if (chanMemoFor !== c) { chanMemo.clear(); chanMemoFor = c }
+                    chanMemo[chanKey(ev, sportsCats)] = l
+                }
+            }
+        }
     }
 
     /** Busca el partido en la guía de los canales de deportes (tarda unos segundos; se guarda). */
     suspend fun scanEpg(ev: SpEvent, c: Catalog, sportsCats: Set<String>): List<Channel> = withContext(Dispatchers.IO) {
         epgHits[ev.key]?.let { ids -> return@withContext ids.mapNotNull { c.channelById[it] } }
         val hw = words(ev.h); val aw = words(ev.a)
-        val pool = c.visChannels.filter { it.cat in sportsCats && it.epgId.isNotBlank() }.take(120)
+        val pool = c.channelsIn(sportsCats).filter { it.epgId.isNotBlank() }.take(120)
         val gate = Semaphore(6)
         val hits = pool.map { ch ->
             async {
@@ -398,7 +457,7 @@ object Sports {
                     val hit = epg.any { e ->
                         val t = TextUtil.norm(e.title + " " + e.desc)
                         val near = e.end > ev.start - 30 * 60_000 && e.start < ev.start + ev.durationMs
-                        near && (hw.any { t.contains(it) } && aw.any { t.contains(it) })
+                        near && (if (ev.sp == "mma") namesFight(t, ev) else hw.any { t.contains(it) } && aw.any { t.contains(it) })
                     }
                     if (hit) ch.id else null
                 }

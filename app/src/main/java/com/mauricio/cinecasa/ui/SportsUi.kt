@@ -35,7 +35,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -52,15 +51,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.media3.common.PlaybackException
-import androidx.media3.common.Player
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
@@ -80,6 +76,8 @@ import com.mauricio.cinecasa.data.Sports
 import com.mauricio.cinecasa.data.SportsCats
 import com.mauricio.cinecasa.data.Teams
 import com.mauricio.cinecasa.data.TextUtil
+import com.mauricio.cinecasa.data.nowPlaying
+import com.mauricio.cinecasa.data.upNext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.util.Calendar
@@ -166,7 +164,7 @@ fun TeamBadge(t: SpTeam, size: Dp, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun LiveDot(text: String = "EN VIVO", size: Int = 11) {
+fun LiveDot(text: String = "EN VIVO", size: Int = 12) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(7.dp).clip(CircleShape).background(Live))
         Spacer(Modifier.width(5.dp))
@@ -190,7 +188,7 @@ fun ScoreCard(ev: SpEvent, modifier: Modifier = Modifier, width: Dp = 300.dp, ch
     val rv by Teams.revealed.collectAsState()
     val hide = remember(ev, ns, rv) { Teams.hidden(ev) }
     val teams by Teams.list.collectAsState()
-    val rec = Recorder.list.collectAsState().value.any { it.evKey == ev.key && (it.scheduled || it.recording) }
+    val rec = Recorder.list.collectAsState().value.any { it.covers(ev.key) && (it.scheduled || it.recording) }
     val shape = RoundedCornerShape(12.dp)
     val favKeys = remember(teams) { teams.map { it.key }.toSet() }
     val mine = favKeys.any { ev.has(it) }
@@ -207,10 +205,10 @@ fun ScoreCard(ev: SpEvent, modifier: Modifier = Modifier, width: Dp = 300.dp, ch
     ) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(leagueShort(ev.lg), color = C.Low, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                Text(leagueShort(ev.lg), color = C.Low, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.width(8.dp))
                 if (ev.live) LiveDot(ev.det.ifBlank { "EN VIVO" })
-                else Text(statusText(ev), color = if (ev.done) C.Mid else C.Accent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                else Text(statusText(ev), color = if (ev.done) C.Mid else C.Accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 Spacer(Modifier.weight(1f))
                 if (rec) Icon(Icons.Filled.FiberManualRecord, "Grabando", Modifier.size(12.dp), tint = Live)
                 if (mine) Icon(Icons.Filled.Star, null, Modifier.size(13.dp), tint = C.Gold)
@@ -228,7 +226,7 @@ fun ScoreCard(ev: SpEvent, modifier: Modifier = Modifier, width: Dp = 300.dp, ch
                 ev.upcoming -> oddsLine(ev) ?: ev.tv.joinToString(" · ").ifBlank { countdown(ev.start) }
                 else -> ev.note
             }
-            Text(foot, color = C.Low, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(foot, color = C.Low, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -248,7 +246,7 @@ private fun TeamLine(t: SpTeam, ev: SpEvent, hide: Boolean) {
         Column(Modifier.weight(1f)) {
             Text(t.n.ifBlank { t.full }, color = if (lost) C.Low else C.Hi, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (t.rec.isNotBlank() && (ev.upcoming || hide)) Text(t.rec, color = C.Low, fontSize = 11.sp)
+        if (t.rec.isNotBlank() && (ev.upcoming || hide)) Text(t.rec, color = C.Low, fontSize = 12.sp)
         if (!ev.upcoming && !hide) Text(t.sc, color = if (lost) C.Low else C.Hi, fontSize = 20.sp, fontWeight = FontWeight.Bold)
     }
 }
@@ -281,7 +279,7 @@ fun MyTeamCard(f: FavTeam, events: List<SpEvent>, modifier: Modifier = Modifier,
                 Column(Modifier.weight(1f)) {
                     Text(f.n.ifBlank { f.full }, color = C.Hi, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(listOfNotNull(leagueShort(f.lg), page?.rec?.ifBlank { null }, page?.standing?.ifBlank { null }).joinToString(" · "),
-                        color = C.Low, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        color = C.Low, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             Spacer(Modifier.height(10.dp))
@@ -309,7 +307,7 @@ fun MyTeamCard(f: FavTeam, events: List<SpEvent>, modifier: Modifier = Modifier,
                     Spacer(Modifier.width(6.dp))
                     Text("${last.us}-${last.them} ${if (last.home) "vs" else "en"} ${last.opp.initials}", color = C.Mid, fontSize = 12.sp, maxLines = 1)
                     Spacer(Modifier.weight(1f))
-                    page?.streak?.takeIf { it.isNotBlank() }?.let { Text("Racha ${streakEs(it)}", color = C.Low, fontSize = 11.sp) }
+                    page?.streak?.takeIf { it.isNotBlank() }?.let { Text("Racha ${streakEs(it)}", color = C.Low, fontSize = 12.sp) }
                 }
             } else if (hideAll) Text("Sin marcadores activado", color = C.Low, fontSize = 12.sp)
         }
@@ -323,7 +321,7 @@ fun streakEs(s: String): String = s.replace("G", " ganados").replace("P", " perd
 fun ResultChip(r: String) {
     val (bg, t) = when (r) { "G" -> C.Good to "G"; "P" -> Live to "P"; "E" -> C.Low to "E"; else -> C.Panel2 to "·" }
     Box(Modifier.size(20.dp).clip(RoundedCornerShape(5.dp)).background(bg), contentAlignment = Alignment.Center) {
-        Text(t, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Text(t, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -361,16 +359,16 @@ fun ChannelTile(ch: Channel, modifier: Modifier = Modifier, events: List<SpEvent
                     ch.icon.isNotBlank() -> Img(ch.icon, Modifier.fillMaxSize().padding(12.dp), ContentScale.Fit)
                     else -> Text(ch.name, color = C.Mid, fontSize = 12.sp, maxLines = 3, textAlign = TextAlign.Center, modifier = Modifier.padding(8.dp))
                 }
-                if (ev?.live == true) Box(Modifier.align(Alignment.TopStart).padding(6.dp).background(Color(0xCC000000), RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 2.dp)) { LiveDot("EN VIVO", 9) }
+                if (ev?.live == true) Box(Modifier.align(Alignment.TopStart).padding(6.dp).background(Color(0xCC000000), RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 2.dp)) { LiveDot("EN VIVO", 12) }
             }
             Spacer(Modifier.height(8.dp))
             if (ev != null) {
                 Text(ev.title, color = C.Hi, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("${leagueShort(ev.lg)} · ${statusText(ev)}", color = if (ev.live) Live else C.Accent, fontSize = 12.sp, maxLines = 1)
-                Text(ch.name, color = C.Low, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(ch.name, color = C.Low, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             } else {
                 Text(ch.name, color = C.Hi, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(epg.firstOrNull()?.title ?: " ", color = C.Low, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text((epg.nowPlaying() ?: epg.upNext())?.title ?: " ", color = C.Low, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -391,7 +389,9 @@ private data class SRow(val id: String, val title: String, val events: List<SpEv
 fun SportsScreen() {
     val nav = LocalNav.current
     val c by Repo.catalog.collectAsState()
-    val board = rememberBoard()
+    // UFC vive en «Peleas»: aquí no se repite (lo seguido por el perfil no se borra)
+    val all = rememberBoard()
+    val board = remember(all) { all.copy(events = all.events.filter { it.lg != "ufc" }) }
     val teams by Teams.list.collectAsState()
     val sportsCats = remember(c) { SportsCats.ids(c) }
     var filter by remember { mutableStateOf((nav.state["sp_filter"] as? String) ?: F_ALL) }
@@ -408,7 +408,7 @@ fun SportsScreen() {
 
     val favKeys = remember(teams) { teams.map { it.key }.toSet() }
     val leaguesPresent = remember(board.events) { Sports.leagues.filter { l -> board.events.any { it.lg == l.k } } }
-    val ppvChannels = remember(c, sportsCats) { c.visChannels.filter { it.cat in sportsCats && SportsCats.isPpv(c.liveCatName[it.cat].orEmpty()) } }
+    val ppvChannels = remember(c, sportsCats) { c.channelsIn(sportsCats.filter { SportsCats.isPpv(c.liveCatName[it].orEmpty()) }.toSet()) }
     val sportCatsList = remember(c, sportsCats) { c.visLiveCats.filter { it.id in sportsCats && !SportsCats.isPpv(it.name) } }
 
     val rows = remember(board.events, filter, favKeys, ppvChannels, sportCatsList) {
@@ -441,7 +441,7 @@ fun SportsScreen() {
             }
             if (filter == F_ALL || filter == F_CH || filter == F_LIVE) {
                 sportCatsList.forEach { cat ->
-                    val l = c.visChannels.filter { it.cat == cat.id }
+                    val l = c.channelsIn(cat.id)
                     if (l.isNotEmpty()) add(SRow("cat:${cat.id}", cat.name, channels = l.take(50)))
                 }
             }
@@ -485,6 +485,7 @@ fun SportsScreen() {
                 items(filters, key = { it.first }) { (k, t) ->
                     Pill(t, filter == k, { filter = k; nav.state["sp_filter"] = k }, Modifier.rememberFocus(mem, "f:$k").then(if (k == F_ALL) Modifier.focusRequester(firstFr) else Modifier))
                 }
+                if (Profiles.current.value?.kids != true) item("fights") { Pill("UFC y box", false, { nav.go(Route.Fights) }) }
                 item("add") { Pill("Elegir equipos", false, { picker = true }, icon = Icons.Filled.Add) }
             }
         }
@@ -536,7 +537,7 @@ fun SportsScreen() {
             Text(
                 "Marcadores: ESPN y TheSportsDB. Los canales se buscan por nombre y guía de tu proveedor; si no aparece, búscalo en «Canales». " +
                     if (Prefs.showOdds) "Momios solo informativos." else "",
-                color = C.Low, fontSize = 11.sp, modifier = Modifier.padding(horizontal = side),
+                color = C.Low, fontSize = 12.sp, modifier = Modifier.padding(horizontal = side),
             )
         }
     }
@@ -544,6 +545,14 @@ fun SportsScreen() {
 
     sheet?.let { ev -> EventSheet(board.events.firstOrNull { it.key == ev.key } ?: ev, c, sportsCats) { sheet = null } }
     if (picker) TeamPickerDialog { picker = false }
+}
+
+/** Canales donde pasa un partido, buscados fuera del hilo principal. null = todavía buscando. */
+@Composable
+fun rememberChannels(ev: SpEvent, c: Catalog, sportsCats: Set<String>): List<Channel>? {
+    var l by remember(ev.key, ev.tv, c, sportsCats) { mutableStateOf(Sports.channelsReady(ev, c, sportsCats)) }
+    LaunchedEffect(ev.key, ev.tv, c, sportsCats) { if (l == null) l = Sports.findChannels(ev, c, sportsCats) }
+    return l
 }
 
 /** Destacado de arriba: marcador grande y, a la derecha, el canal en vivo en chico (sin sonido). */
@@ -557,7 +566,8 @@ private fun SportsHero(ev: SpEvent?, c: Catalog, sportsCats: Set<String>, compac
         }
         return
     }
-    val chans = remember(ev.key, c) { Sports.channelsFor(ev, c, sportsCats) }
+    val chans = rememberChannels(ev, c, sportsCats).orEmpty()
+    val recording = rememberRecording()
     val ch = chans.firstOrNull()
     val hide = Teams.hidden(ev)
     Row(Modifier.fillMaxWidth().padding(start = side, end = side, top = if (compact) 8.dp else 22.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -587,7 +597,7 @@ private fun SportsHero(ev: SpEvent?, c: Catalog, sportsCats: Set<String>, compac
         if (!compact) {
             Spacer(Modifier.width(24.dp))
             Box(Modifier.width(420.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(14.dp)).background(Color.Black), contentAlignment = Alignment.Center) {
-                if (ch != null && ev.live && !androidx.compose.ui.platform.LocalInspectionMode.current) HeroPreview(ch)
+                if (ch != null && ev.live && !recording && !androidx.compose.ui.platform.LocalInspectionMode.current) HeroPreview(ch)
                 else {
                     Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(ev.a.color).copy(alpha = 0.55f), Color(0xFF1C1C1E), Color(ev.h.color).copy(alpha = 0.55f)))))
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -595,6 +605,7 @@ private fun SportsHero(ev: SpEvent?, c: Catalog, sportsCats: Set<String>, compac
                         Text("  vs  ", color = Color.White.copy(alpha = 0.8f), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                         TeamBadge(ev.h, 84.dp)
                     }
+                    if (recording && ch != null && ev.live) Text(PREVIEW_PAUSED, color = Color.White, fontSize = 12.sp, modifier = Modifier.align(Alignment.BottomCenter).padding(10.dp))
                 }
             }
         }
@@ -616,33 +627,19 @@ private fun HeroTeam(t: SpTeam, ev: SpEvent, hide: Boolean, compact: Boolean) {
 
 @Composable
 private fun HeroPreview(ch: Channel) {
-    val ctx = LocalContext.current
-    val player = remember { buildPlayer(ctx, live = true).apply { volume = 0f } }
-    var ready by remember { mutableStateOf(false) }
-    var fail by remember { mutableStateOf(false) }
-    var tryN by remember { mutableIntStateOf(0) }
-    DisposableEffect(Unit) {
-        val l = object : Player.Listener {
-            override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_READY) ready = true }
-            override fun onPlayerError(error: PlaybackException) {
-                if (tryN < 1) { tryN++; liveMediaItem(ch, tryN)?.let { player.setMediaItem(it); player.prepare() } } else fail = true
-            }
-        }
-        player.addListener(l)
-        onDispose { player.removeListener(l); player.release() }
-    }
+    val live = rememberLiveSession(muted = true)
     LaunchedEffect(ch.id) {
-        ready = false; fail = false; tryN = 0
+        live.stop()
         delay(900)
-        liveMediaItem(ch)?.let { player.setMediaItem(it); player.prepare(); player.playWhenReady = true }
+        live.play(ch)
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        if (!fail) MiniVideo(player, Modifier.fillMaxSize())
-        if (!ready || fail) {
+        if (!live.failed) MiniVideo(live.player, Modifier.fillMaxSize())
+        if (!live.ready || live.failed) {
             Img(ch.icon, Modifier.fillMaxSize(0.35f), ContentScale.Fit)
-            if (!fail) Spinner(Modifier.align(Alignment.BottomEnd).padding(10.dp), 22.dp)
+            if (!live.failed) Spinner(Modifier.align(Alignment.BottomEnd).padding(10.dp), 22.dp)
         }
-        Text(ch.name, color = Color.White, fontSize = 11.sp, modifier = Modifier.align(Alignment.BottomStart).padding(8.dp).background(Color(0x99000000), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
+        Text(ch.name, color = Color.White, fontSize = 12.sp, modifier = Modifier.align(Alignment.BottomStart).padding(8.dp).background(Color(0x99000000), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
     }
 }
 

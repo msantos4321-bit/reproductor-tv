@@ -42,6 +42,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -142,27 +143,33 @@ private fun CastRow(cast: String, director: String) {
 fun MovieDetailScreen(vod0: Vod) {
     val nav = LocalNav.current
     val c0 by Repo.catalog.collectAsState()
-    val variants = remember(c0, vod0.id) { c0.movieVariants(vod0) }
+    // Buscar versiones y parecidas recorre todo el catálogo: fuera del hilo principal
+    val variants by produceState(listOf(vod0), c0, vod0.id) { value = withContext(Dispatchers.Default) { c0.movieVariants(vod0) } }
     var vod by remember { mutableStateOf(vod0) }
     val ctx = LocalContext.current
     val c by Repo.catalog.collectAsState()
     val prog by Library.progress.collectAsState()
     val myList by Library.myList.collectAsState()
     var info by remember { mutableStateOf(Repo.cachedVodInfo(vod.id)) }
+    var failed by remember { mutableStateOf(false) }
     val playFr = remember { FocusRequester() }
     val p = prog["movie:${vod.id}"]
     val inList = myList.any { it.kind == "movie" && it.id == vod.id }
 
     LaunchedEffect(vod.id) {
         info = Repo.cachedVodInfo(vod.id)
-        if (info == null) info = Repo.vodInfo(vod.id)
+        failed = false
+        if (info == null) { info = Repo.vodInfo(vod.id); failed = info == null }
     }
     LaunchedEffect(Unit) { delay(50); runCatching { playFr.requestFocus() } }
 
     val i: VodInfo? = info
-    val related = remember(c, vod.id) {
-        val mine = variants.map { it.id }.toSet()
-        c.dedupeMovies(c.visMovies.filter { it.cat == vod.cat && it.id !in mine }.sortedByDescending { it.added }).take(24)
+    val related by produceState(emptyList<Vod>(), c, vod.id) {
+        val v = vod
+        value = withContext(Dispatchers.Default) {
+            val mine = c.movieVariants(vod0).map { it.id }.toSet() + v.id
+            c.dedupeMovies(c.moviesByCat[v.cat].orEmpty().filter { it.id !in mine }.sortedByDescending { it.added }).take(24)
+        }
     }
 
     DetailFrame(i?.backdrop?.ifBlank { null } ?: vod.icon, vod.icon) {
@@ -180,6 +187,7 @@ fun MovieDetailScreen(vod0: Vod) {
                 }
                 Spacer(Modifier.height(12.dp))
                 when {
+                    i == null && failed -> Text("No se pudo cargar la información. Revisa tu internet; aun así puedes intentar reproducirla.", color = C.Low, fontSize = 15.sp)
                     i == null -> Text("Cargando sinopsis…", color = C.Low, fontSize = 15.sp)
                     i.plot.isBlank() -> Text("El proveedor no incluyó sinopsis para esta película.", color = C.Low, fontSize = 15.sp)
                     else -> Text(rememberSpanish(i.plot), color = C.Mid, fontSize = 15.sp, lineHeight = 22.sp, maxLines = 6, overflow = TextOverflow.Ellipsis)
@@ -188,7 +196,7 @@ fun MovieDetailScreen(vod0: Vod) {
                     Spacer(Modifier.height(14.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         ProgressBar(p.fraction, Modifier.fillMaxWidth(0.4f), 4.dp)
-                        Text("  Quedan ${TextUtil.duration(((p.dur - p.pos) / 1000).toInt())}", color = C.Mid, fontSize = 13.sp)
+                        Text("  ${TextUtil.left(p.dur - p.pos)}", color = C.Mid, fontSize = 13.sp)
                     }
                 }
             }
@@ -202,7 +210,7 @@ fun MovieDetailScreen(vod0: Vod) {
                 ActionButton("Tráiler", { openTrailer(ctx, i?.trailer.orEmpty(), vod.title, vod.year, i?.tmdb?.ifBlank { null } ?: vod.tmdb, false) }, icon = Icons.Filled.OndemandVideo)
                 DownloadButton(movieItem(vod))
                 ActionButton(
-                    if (inList) "En mi lista" else "Mi lista",
+                    if (inList) "En Mi espacio" else "Agregar a Mi espacio",
                     { Library.toggleList("movie", vod.id, vod.title, vod.icon) },
                     icon = if (inList) Icons.Filled.Check else Icons.Filled.Add,
                 )
@@ -225,7 +233,7 @@ fun MovieDetailScreen(vod0: Vod) {
 fun ShowDetailScreen(show0: Show) {
     val nav = LocalNav.current
     val c0 by Repo.catalog.collectAsState()
-    val variants = remember(c0, show0.id) { c0.showVariants(show0) }
+    val variants by produceState(listOf(show0), c0, show0.id) { value = withContext(Dispatchers.Default) { c0.showVariants(show0) } }
     var show by remember { mutableStateOf(show0) }
     val ctx = LocalContext.current
     val prog by Library.progress.collectAsState()
@@ -277,7 +285,7 @@ fun ShowDetailScreen(show0: Show) {
             FlowRow(Modifier.padding(start = sidePad(), end = sidePad()), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val label = when {
                     target == null -> if (failed) "Reintentar" else "Cargando…"
-                    latest != null && latest.id == target.id -> "Continuar T${target.season}:E${target.num}"
+                    latest != null && latest.id == target.id && latest.pos > 0 -> "Continuar T${target.season}:E${target.num}"
                     anyWatched -> "Siguiente: T${target.season}:E${target.num}"
                     else -> "Ver T${target.season}:E${target.num}"
                 }
@@ -294,7 +302,7 @@ fun ShowDetailScreen(show0: Show) {
                     }, icon = Icons.Filled.Download)
                 }
                 ActionButton(
-                    if (inList) "En mi lista" else "Mi lista",
+                    if (inList) "En Mi espacio" else "Agregar a Mi espacio",
                     { Library.toggleList("series", show.id, show.title, show.cover) },
                     icon = if (inList) Icons.Filled.Check else Icons.Filled.Add,
                 )
@@ -339,7 +347,7 @@ fun ShowDetailScreen(show0: Show) {
                         Text("T${fe.season}:E${fe.num} · ${episodeName(fe, show.title)}", color = C.Hi, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                         if (fe.plot.isNotBlank()) Text(rememberSpanish(fe.plot), color = C.Mid, fontSize = 13.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, lineHeight = 19.sp)
                     }
-                    Text("Mantén presionado OK sobre un episodio para marcarlo como visto o no visto.", color = C.Low, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
+                    Text("Mantén presionado OK sobre un episodio para marcarlo como visto o no visto.", color = C.Low, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
                 }
             } else if (inf == null && !failed) {
                 Row(Modifier.padding(start = sidePad()), verticalAlignment = Alignment.CenterVertically) {

@@ -73,7 +73,20 @@ class ShotsTest {
 
     private val nav = Nav({}, {}, { _, _, _ -> }, { _, _ -> }, { FocusMemory() }, HashMap())
 
-    private fun idle(ms: Long) = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(ms))
+    /**
+     * La regla de Compose trae su propio reloj. Antes se armaba la pantalla a mano y, desde la segunda prueba,
+     * no llegaba a la pantalla nada de lo que se calcula en otro hilo (salía «Cargando» para siempre).
+     */
+    @get:Rule val rule = androidx.compose.ui.test.junit4.createAndroidComposeRule<androidx.activity.ComponentActivity>()
+
+    /** Pone la pantalla y le da tiempo para lo que llega de internet, de la memoria o de otro hilo. */
+    private fun show(rounds: Int, content: @Composable () -> Unit) {
+        rule.mainClock.autoAdvance = false
+        rule.setContent(content)
+        rule.mainClock.advanceTimeBy(1500)
+        repeat(rounds) { Thread.sleep(500); rule.mainClock.advanceTimeBy(400) }
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+    }
 
     /** Dibuja la vista en una imagen (sin esperar a que terminen las animaciones). */
     private fun draw(v: android.view.View, w: Int, h: Int): Bitmap {
@@ -83,16 +96,12 @@ class ShotsTest {
     }
 
     private fun shoot(name: String, compact: Boolean = false, w: Int = 960, h: Int = 540, waitRounds: Int = 4, content: @Composable () -> Unit) {
-        val act = org.robolectric.Robolectric.buildActivity(androidx.activity.ComponentActivity::class.java).setup().get()
-        act.setContent {
+        show(waitRounds) {
             CompositionLocalProvider(LocalNav provides nav, LocalCompact provides compact, LocalInspectionMode provides true) {
                 CineTheme { Box(Modifier.size(w.dp, h.dp).background(C.Bg)) { content() } }
             }
         }
-        idle(1500)
-        // Deja terminar lo que llega de internet o de la memoria (fichas de equipos)
-        repeat(waitRounds) { Thread.sleep(700); idle(400) }
-        save(draw(act.window.decorView, w, h), name)
+        save(draw(rule.activity.window.decorView, w, h), name)
     }
 
     private fun save(b: Bitmap, name: String) {
@@ -155,16 +164,44 @@ class ShotsTest {
     @Test fun opcionesDelPartido() {
         val l = Muestra.events()
         val e = l.first { it.id == "401873081" }
-        val act = org.robolectric.Robolectric.buildActivity(androidx.activity.ComponentActivity::class.java).setup().get()
-        act.setContent {
+        show(4) {
             CompositionLocalProvider(LocalNav provides nav, LocalCompact provides false, LocalInspectionMode provides true) {
                 CineTheme { EventSheet(e, Muestra.catalog(), setOf("10", "11", "12")) {} }
             }
         }
-        idle(1500)
         val d = org.robolectric.shadows.ShadowDialog.getLatestDialog() ?: return
         val v = d.window!!.decorView
         save(draw(v, v.width, v.height), "7_opciones_partido")
+    }
+
+    // ---------- Bloque 1: pantallas que cambiaron ----------
+    private fun perfiles() {
+        listOf("Mauricio", "Ana", "Niños").forEachIndexed { i, n -> com.mauricio.cinecasa.data.Profiles.applyRemote("p$i", com.mauricio.cinecasa.data.Profile("p$i", n, i, kids = i == 2, created = i + 1L).toJson(), false) }
+    }
+
+    private fun peliculas() = com.mauricio.cinecasa.data.Catalog(
+        movies = (1..40).map { com.mauricio.cinecasa.data.Vod(it, "Película $it (LATINO)", "", 7.9f, System.currentTimeMillis() / 1000 - it * 40_000, if (it % 2 == 0) "1" else "2", "mp4", "", 2026) },
+        vodCats = listOf(com.mauricio.cinecasa.data.Category("1", "ACCIÓN"), com.mauricio.cinecasa.data.Category("2", "COMEDIA")),
+    )
+
+    @Test fun b1PerfilesCelular() { perfiles(); shoot("b1_perfiles_celular", compact = true, w = 360, h = 740) { com.mauricio.cinecasa.ui.ProfilePicker {} } }
+    @Test fun b1PerfilesCelularAcostado() { perfiles(); shoot("b1_perfiles_celular_acostado", compact = true, w = 740, h = 360) { com.mauricio.cinecasa.ui.ProfilePicker {} } }
+    @Test fun b1PerfilesTele() { perfiles(); shoot("b1_perfiles_tele") { com.mauricio.cinecasa.ui.ProfilePicker {} } }
+
+    @Test fun b1InicioClaro() {
+        C.dark = false
+        Repo.debugSetCatalog(peliculas())
+        shoot("b1_inicio_tele_claro") { com.mauricio.cinecasa.ui.HomeScreen() }
+    }
+
+    @Test fun b1PeliculasTele() {
+        Repo.debugSetCatalog(peliculas())
+        shoot("b1_peliculas_tele") { com.mauricio.cinecasa.ui.BrowseScreen(false, null) }
+    }
+
+    @Test fun b1InicioCelular() {
+        Repo.debugSetCatalog(peliculas())
+        shoot("b1_inicio_celular", compact = true, w = 360, h = 740) { com.mauricio.cinecasa.ui.HomeScreen() }
     }
 
     // ---------- Detalle del partido con datos reales de la nube ----------

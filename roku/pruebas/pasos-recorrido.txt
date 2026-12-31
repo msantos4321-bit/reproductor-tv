@@ -1,0 +1,37 @@
+# Recorre fichas, serie, deportes, peleas, Mi espacio y ajustes
+w 2
+k ok
+w 4
+k left down*4 ok
+w 4
+k down ok
+w 4
+s j-serie
+k back back back
+w 1
+k down ok
+w 5
+s k-deportes
+k back back
+w 1
+k down ok
+w 9
+s l-peleas
+k ok
+w 4
+s m-cartelera
+k back
+w 1
+k back
+w 1
+k down ok
+w 6
+s n-espacio
+k down down
+w 1
+s n2-espacio
+k back back
+w 1
+k down ok
+w 3
+s o-ajustes

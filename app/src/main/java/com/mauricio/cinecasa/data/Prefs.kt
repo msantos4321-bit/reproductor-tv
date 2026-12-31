@@ -76,6 +76,7 @@ object Prefs {
      */
     fun setAccount(a: Account?, vendor: Boolean = false) {
         sp.edit().apply {
+            if (a?.user != _account.value?.user || a?.base != _account.value?.base) remove("maxCons")
             if (a == null) { remove("server"); remove("user"); remove("pass"); remove("vendorSrv") }
             else { putString("server", a.server); putString("user", a.user); putString("pass", a.pass); putString("ua", Net.UA); putBoolean("vendorSrv", vendor) }
         }.apply()
@@ -146,6 +147,11 @@ object Prefs {
     var serverFormats: List<String>
         get() = (sp.getString("formats", "") ?: "").split(',').filter { it.isNotBlank() }
         set(v) = sp.edit().putString("formats", v.joinToString(",")).apply()
+
+    /** Pantallas al mismo tiempo que permite la cuenta (0 = todavía no se sabe). */
+    var maxCons: Int
+        get() = sp.getInt("maxCons", 0)
+        set(v) = sp.edit().putInt("maxCons", v).apply()
 
     var lastRefresh: Long
         get() = sp.getLong("lastRefresh", 0L)

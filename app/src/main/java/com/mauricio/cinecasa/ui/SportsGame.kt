@@ -207,7 +207,7 @@ fun GameBody(ev: SpEvent, d: SpGameDetail?, initialTab: String? = null) {
             item("src") {
                 Text(
                     "Datos de ESPN." + if (odds != null) " Momios de ${odds.by.ifBlank { "la casa de apuestas" }}; solo informativos." else "",
-                    color = C.Low, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp),
+                    color = C.Low, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp),
                 )
             }
         }
@@ -249,7 +249,7 @@ private fun GameHeader(ev: SpEvent, d: SpGameDetail?, hide: Boolean, compact: Bo
                     (d?.tv?.ifEmpty { null } ?: ev.tv.ifEmpty { null })?.joinToString(", "),
                 ).joinToString(" · ")
                 if (sub.isNotBlank()) Text(sub, color = C.Mid, fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
-                d?.venue?.takeIf { it.isNotBlank() }?.let { Text(it, color = C.Low, fontSize = 11.sp, maxLines = 1) }
+                d?.venue?.takeIf { it.isNotBlank() }?.let { Text(it, color = C.Low, fontSize = 12.sp, maxLines = 1) }
             }
             HeaderTeam(ev.h, "Local", ev, end = true, compact = compact, modifier = Modifier.weight(1f))
         }
@@ -353,7 +353,7 @@ private fun LeadersCard(ev: SpEvent, d: SpGameDetail) {
                             }
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
-                                Text(l.cat, color = C.Low, fontSize = 11.sp)
+                                Text(l.cat, color = C.Low, fontSize = 12.sp)
                                 Text(l.n + if (l.pos.isNotBlank()) "  ${l.pos}" else "", color = C.Hi, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(l.v, color = C.Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
@@ -392,11 +392,11 @@ private fun WinProb(points: List<Float>, ev: SpEvent) {
         drawPath(p, line, style = Stroke(width = 4f))
     }
     Row {
-        Text("Inicio", color = C.Low, fontSize = 11.sp)
+        Text("Inicio", color = C.Low, fontSize = 12.sp)
         Spacer(Modifier.weight(1f))
-        Text("Arriba: ${ev.h.n} · Abajo: ${ev.a.n}", color = C.Low, fontSize = 11.sp)
+        Text("Arriba: ${ev.h.n} · Abajo: ${ev.a.n}", color = C.Low, fontSize = 12.sp)
         Spacer(Modifier.weight(1f))
-        Text(if (ev.done) "Final" else "Ahora", color = C.Low, fontSize = 11.sp)
+        Text(if (ev.done) "Final" else "Ahora", color = C.Low, fontSize = 12.sp)
     }
 }
 
@@ -463,7 +463,7 @@ private fun FormCard(ev: SpEvent, d: SpGameDetail) {
                     TeamBadge(t, 26.dp); Spacer(Modifier.width(8.dp))
                     Column {
                         Text(t.n, color = C.Hi, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                        Text("$g G · $p P" + if (e > 0) " · $e E" else "", color = C.Low, fontSize = 11.sp)
+                        Text("$g G · $p P" + if (e > 0) " · $e E" else "", color = C.Low, fontSize = 12.sp)
                     }
                 }
                 l.forEach { f -> FormChip(f) }
@@ -479,7 +479,7 @@ private fun FormChip(f: GForm) {
         Box(Modifier.size(22.dp).clip(RoundedCornerShape(5.dp)).background(bg), contentAlignment = Alignment.Center) {
             Text(f.r.ifBlank { "·" }, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
-        Text("${f.at} ${f.o}", color = C.Mid, fontSize = 11.sp, maxLines = 1)
+        Text("${f.at} ${f.o}", color = C.Mid, fontSize = 12.sp, maxLines = 1)
         Text(f.s, color = C.Hi, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
@@ -568,7 +568,7 @@ private fun PlayersTable(t: SpTeam, g: GPlayerGroup) {
             ) {
                 Text(r.num, color = C.Low, fontSize = 12.sp, modifier = Modifier.width(28.dp))
                 Text(r.n, color = C.Hi, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                if (r.pos.isNotBlank()) Text(r.pos, color = C.Low, fontSize = 11.sp, modifier = Modifier.width(34.dp))
+                if (r.pos.isNotBlank()) Text(r.pos, color = C.Low, fontSize = 12.sp, modifier = Modifier.width(34.dp))
                 r.v.forEachIndexed { k, v ->
                     Text(v, color = if (k == 0) C.Hi else C.Mid, fontSize = 14.sp, fontWeight = if (k == 0) FontWeight.Bold else FontWeight.Normal, textAlign = TextAlign.End, modifier = Modifier.width(70.dp))
                 }
@@ -606,7 +606,7 @@ private fun LazyListScope.lineupsTab(ev: SpEvent, d: SpGameDetail) {
 @Composable
 private fun EventMark(e: String) {
     when (e) {
-        "gol" -> Text(" GOL ", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp).background(C.Good, RoundedCornerShape(4.dp)))
+        "gol" -> Text(" GOL ", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp).background(C.Good, RoundedCornerShape(4.dp)))
         "amarilla" -> Box(Modifier.padding(start = 4.dp).size(9.dp, 13.dp).background(Color(0xFFFFD60A), RoundedCornerShape(2.dp)))
         "roja" -> Box(Modifier.padding(start = 4.dp).size(9.dp, 13.dp).background(Live, RoundedCornerShape(2.dp)))
         "cambio" -> Text(" ⇄", color = C.Low, fontSize = 12.sp)
@@ -629,7 +629,7 @@ private fun PlayRow(ev: SpEvent, p: SpPlay, highlight: Boolean) {
             Spacer(Modifier.width(10.dp))
             Column(Modifier.width(64.dp)) {
                 Text(p.clk, color = C.Hi, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                if (p.per > 0) Text(periodShort(ev.sp, p.per), color = C.Low, fontSize = 11.sp)
+                if (p.per > 0) Text(periodShort(ev.sp, p.per), color = C.Low, fontSize = 12.sp)
             }
             if (team != null) { TeamBadge(team, 26.dp); Spacer(Modifier.width(10.dp)) }
             Text(text, color = if (highlight) C.Hi else C.Mid, fontSize = 14.sp, fontWeight = if (highlight) FontWeight.SemiBold else FontWeight.Normal, modifier = Modifier.weight(1f), maxLines = 3, overflow = TextOverflow.Ellipsis)
@@ -683,7 +683,7 @@ private fun OddsLine(t: SpTeam, main: String, fav: Boolean, extra: String = "") 
         Text(t.ab.ifBlank { t.n }, color = C.Mid, fontSize = 13.sp, modifier = Modifier.width(48.dp))
         Text(main, color = C.Hi, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         if (extra.isNotBlank() && extra != "—") Text("  $extra", color = C.Low, fontSize = 12.sp)
-        if (fav) Text("  favorito", color = C.Gold, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        if (fav) Text("  favorito", color = C.Gold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -694,7 +694,7 @@ private fun LazyListScope.betsTab(ev: SpEvent, d: SpGameDetail, o: GOdds) {
             BetRow(ev.a, o.mlA.open, o.mlA.now, o.favA)
             BetRow(ev.h, o.mlH.open, o.mlH.now, o.favH)
             if (o.mlD.isNotBlank()) Text("Empate: ${am(o.mlD)}" + (impliedPct(o.mlD)?.let { "  ($it %)" } ?: ""), color = C.Mid, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
-            Text("El porcentaje es la probabilidad que implica el momio.", color = C.Low, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
+            Text("El porcentaje es la probabilidad que implica el momio.", color = C.Low, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
         }
     }
     if (o.spH.now.isNotBlank()) item("sp") {
@@ -767,7 +767,7 @@ private fun BetRow(t: SpTeam, open: String, now: String, fav: Boolean) {
         TeamBadge(t, 30.dp); Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(t.full.ifBlank { t.n }, color = C.Hi, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-            if (fav) Text("Favorito", color = C.Gold, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            if (fav) Text("Favorito", color = C.Gold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         }
         Text(am(now), color = C.Hi, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(90.dp), textAlign = TextAlign.End)
         Text(pct?.let { "$it %" } ?: "", color = C.Accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(70.dp), textAlign = TextAlign.End)

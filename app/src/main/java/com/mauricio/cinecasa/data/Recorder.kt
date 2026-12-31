@@ -65,11 +65,22 @@ object Recorder {
         val image: String = "",
         val pos: Long = 0,
         val dur: Long = 0,
+        val kids: Boolean = false, // la pidió un perfil infantil
     ) {
         val scheduled get() = status == SCHEDULED
         val recording get() = status == RECORDING
         val finished get() = status == DONE
+        /** Partidos que cubre esta grabación (dos seguidos en el mismo canal quedan en una sola). */
+        val evKeys: List<String> get() = evKey.split(',').filter { it.isNotBlank() }
+        fun covers(key: String) = key in evKeys
         val playable get() = (status == DONE || status == RECORDING || (status == FAILED && bytes > 2_000_000)) && path.isNotBlank()
+    }
+
+    /** Igual que las descargas: el perfil infantil solo ve las suyas y las de sus canales. */
+    fun forProfile(l: List<Rec>, kids: Boolean, c: Catalog?): List<Rec> {
+        if (!kids) return l
+        val own = c?.takeIf { it.view.kids }
+        return l.filter { r -> r.kids || own != null && own.visChannels.any { it.id == r.chId } }
     }
 
     const val SCHEDULED = "scheduled"
@@ -97,7 +108,7 @@ object Recorder {
         val now = System.currentTimeMillis()
         _list.value.filter { it.recording && !RecordService.isRunning(it.id) }.forEach { r ->
             if (now >= r.end) update(r.copy(status = if (r.bytes > 2_000_000) DONE else FAILED, err = if (r.bytes > 2_000_000) "" else "Se interrumpió la grabación."))
-            else startNow(r)
+            else startSoon(r)
         }
         rescheduleAll()
     }
@@ -116,23 +127,32 @@ object Recorder {
         it.chId == chId && (it.scheduled || it.recording) && it.start < end && start < it.end
     }
 
-    fun forEvent(evKey: String) = _list.value.firstOrNull { it.evKey == evKey && (it.scheduled || it.recording) }
+    fun forEvent(evKey: String) = _list.value.firstOrNull { it.covers(evKey) && (it.scheduled || it.recording) }
 
     /** Agenda (o empieza ya) una grabación. Devuelve la grabación creada. */
     fun schedule(ch: Channel, title: String, start: Long, end: Long, evKey: String = "", image: String = ""): Rec {
         overlapping(ch.id, start, end)?.let { old ->
-            val merged = old.copy(start = minOf(old.start, start), end = maxOf(old.end, end))
-            update(merged); setAlarm(merged); return merged
+            val merged = old.copy(
+                start = minOf(old.start, start), end = maxOf(old.end, end),
+                title = joinTitles(old.title, title),
+                evKey = (old.evKeys + evKey).filter { it.isNotBlank() }.distinct().joinToString(","),
+            )
+            update(merged)
+            if (merged.scheduled) { if (merged.start <= System.currentTimeMillis() + 20_000) startNow(merged) else setAlarm(merged) }
+            return merged
         }
         var id = (System.currentTimeMillis() / 1000 % Int.MAX_VALUE).toInt()
         while (get(id) != null) id++
         val safe = title.replace(Regex("[^A-Za-z0-9áéíóúñÁÉÍÓÚÑ ._-]"), "").trim().take(40).ifBlank { "grabacion" }
-        val r = Rec(id, ch.id, ch.name, title, start, end, path = File(dir(), "${id}_${safe.replace(' ', '_')}.ts").path, evKey = evKey, image = image.ifBlank { ch.icon })
+        val r = Rec(id, ch.id, ch.name, title, start, end, path = File(dir(), "${id}_${safe.replace(' ', '_')}.ts").path, evKey = evKey, image = image.ifBlank { ch.icon }, kids = Profiles.current.value?.kids == true)
         _list.value = _list.value + r
         persist()
         if (start <= System.currentTimeMillis() + 20_000) startNow(r) else setAlarm(r)
         return r
     }
+
+    /** «A + B» cuando dos programas quedan en la misma grabación, sin repetir. */
+    internal fun joinTitles(a: String, b: String): String = if (b.isBlank() || b in a.split(" + ")) a else "$a + $b"
 
     fun stop(id: Int) {
         val r = get(id) ?: return
@@ -164,6 +184,19 @@ object Recorder {
         persist()
     }
 
+    /** Da por terminada una grabación: si alcanzó a guardar video queda lista (con el motivo si se cortó antes). */
+    internal fun closeFile(cur: Rec, why: String) {
+        val now = System.currentTimeMillis()
+        val size = File(cur.path).length()
+        val ok = size > 2_000_000
+        update(cur.copy(
+            status = if (ok) DONE else FAILED,
+            bytes = size,
+            end = minOf(now, cur.end),
+            err = if (ok) (if (why.isNotBlank() && now < cur.end - 60_000) "Se detuvo antes: $why" else "") else why.ifBlank { "El canal no mandó video." },
+        ))
+    }
+
     private var lastPersist = 0L
     internal fun updateQuiet(r: Rec) {
         _list.value = _list.value.map { if (it.id == r.id) r else it }
@@ -183,18 +216,31 @@ object Recorder {
     fun canExact(): Boolean = if (Build.VERSION.SDK_INT >= 31)
         (appCtx.getSystemService(Context.ALARM_SERVICE) as AlarmManager).canScheduleExactAlarms() else true
 
-    fun exactSettingsIntent(): Intent? = if (Build.VERSION.SDK_INT >= 31)
-        Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + appCtx.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    else null
+    /** Abre el ajuste de alarmas (o la ficha de la app si la tele no trae esa pantalla). false = ninguno se pudo abrir. */
+    fun openExactSettings(ctx: Context): Boolean {
+        if (Build.VERSION.SDK_INT < 31) return false
+        val pkg = Uri.parse("package:" + appCtx.packageName)
+        return listOf(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).any { a ->
+            runCatching { ctx.startActivity(Intent(a, pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+        }
+    }
 
     private fun pending(id: Int): PendingIntent = PendingIntent.getBroadcast(
         appCtx, id, Intent(appCtx, RecordReceiver::class.java).setAction(RecordReceiver.START).putExtra("id", id),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
-    private fun setAlarm(r: Rec) {
+    private val io = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val timers = ConcurrentHashMap<Int, Job>()
+
+    private fun setAlarm(r: Rec, at: Long = r.start) {
         val am = appCtx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val at = r.start
+        timers.remove(r.id)?.cancel()
+        // Sin permiso de alarmas exactas solo graba con la app abierta: aquí se cuida la hora mientras lo esté
+        if (!canExact()) timers[r.id] = io.launch {
+            delay((at - System.currentTimeMillis()).coerceAtLeast(0))
+            get(r.id)?.let { if (it.scheduled) startNow(it, last = false) }
+        }
         try {
             if (canExact()) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending(r.id))
             else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at - 60_000, pending(r.id))
@@ -204,6 +250,7 @@ object Recorder {
     }
 
     private fun cancelAlarm(id: Int) {
+        timers.remove(id)?.cancel()
         runCatching { (appCtx.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(pending(id)) }
     }
 
@@ -214,17 +261,29 @@ object Recorder {
             if (!r.scheduled) continue
             when {
                 r.end <= now -> update(r.copy(status = FAILED, err = "La tele estaba apagada o sin la app a la hora de grabar."))
-                r.start <= now + 20_000 -> startNow(r)
+                r.start <= now + 20_000 -> startSoon(r)
                 else -> setAlarm(r)
             }
         }
     }
 
-    internal fun startNow(r: Rec) {
+    /**
+     * Android 15 no deja empezar a grabar desde el encendido de la tele; sí desde una alarma exacta.
+     * Por eso, recién prendida, se pone una alarma a unos segundos en vez de empezar directo.
+     */
+    private fun startSoon(r: Rec) {
+        val justBooted = android.os.SystemClock.elapsedRealtime() < 5 * 60_000
+        if (Build.VERSION.SDK_INT >= 35 && justBooted && canExact()) setAlarm(r, System.currentTimeMillis() + 10_000)
+        else startNow(r, last = false)
+    }
+
+    /** last = false: si Android no deja empezar, queda pendiente de su alarma en vez de darse por perdida. */
+    internal fun startNow(r: Rec, last: Boolean = true) {
         try {
             val i = Intent(appCtx, RecordService::class.java).setAction(RecordService.START).putExtra("id", r.id)
             if (Build.VERSION.SDK_INT >= 26) appCtx.startForegroundService(i) else appCtx.startService(i)
         } catch (e: Exception) {
+            if (!last) { if (canExact()) setAlarm(r, System.currentTimeMillis() + 10_000); return }
             update(r.copy(status = FAILED, err = "Android no dejó empezar la grabación. Abre CineCasa antes de la hora."))
         }
     }
@@ -233,7 +292,7 @@ object Recorder {
         .put("st", status).put("p", path).put("b", bytes).put("err", err).put("ev", evKey).put("img", image).put("pos", pos).put("dur", dur)
     private fun JSONObject.toRec() = Rec(
         optInt("id"), optInt("ch"), optString("cn"), optString("t"), optLong("s"), optLong("e"), optString("st", SCHEDULED),
-        optString("p"), optLong("b"), optString("err"), optString("ev"), optString("img"), optLong("pos"), optLong("dur"),
+        optString("p"), optLong("b"), optString("err"), optString("ev"), optString("img"), optLong("pos"), optLong("dur"), optBoolean("kids"),
     )
 }
 
@@ -246,9 +305,10 @@ class RecordReceiver : BroadcastReceiver() {
             START -> {
                 val id = intent.getIntExtra("id", 0)
                 val r = Recorder.get(id) ?: return
-                if (r.scheduled) Recorder.startNow(r)
+                if (r.scheduled || (r.recording && !RecordService.isRunning(id))) Recorder.startNow(r)
             }
-            Intent.ACTION_BOOT_COMPLETED, "android.intent.action.QUICKBOOT_POWERON", Intent.ACTION_MY_PACKAGE_REPLACED -> Recorder.rescheduleAll()
+            Intent.ACTION_BOOT_COMPLETED, "android.intent.action.QUICKBOOT_POWERON", Intent.ACTION_MY_PACKAGE_REPLACED,
+            "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" -> Recorder.rescheduleAll()
         }
     }
 }
@@ -259,7 +319,10 @@ class RecordService : Service() {
         const val START = "start"
         const val STOP = "stop"
         private const val CHANNEL = "grabaciones"
+        internal const val LIMIT = "Android solo deja grabar unas 6 horas al día y se llegó al límite."
         private val running = ConcurrentHashMap<Int, Job>()
+        /** Las que paró el límite de Android: ya quedaron anotadas, no hay que pisar el motivo. */
+        private val limited: MutableSet<Int> = java.util.Collections.newSetFromMap(ConcurrentHashMap<Int, Boolean>())
         fun isRunning(id: Int) = running[id]?.isActive == true
         /** Sigue viva la grabación (también cuenta si el trabajo apenas está arrancando). */
         private fun alive(id: Int) = running[id]?.isActive ?: true
@@ -279,7 +342,13 @@ class RecordService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val id = intent?.getIntExtra("id", 0) ?: 0
-        goForeground()
+        try { goForeground() } catch (e: Exception) {
+            // Android no permitió grabar en segundo plano (p. ej. ya se usó el tiempo del día): se anota el motivo
+            val why = if (Build.VERSION.SDK_INT >= 35) LIMIT else "Android no dejó empezar la grabación."
+            if (!isRunning(id)) Recorder.get(id)?.let { if (it.scheduled || it.recording) Recorder.closeFile(it, why) }
+            if (running.values.none { it.isActive }) stopSelf()
+            return START_NOT_STICKY
+        }
         when (intent?.action) {
             STOP -> { running[id]?.cancel(); finishIfIdle() }
             else -> {
@@ -289,6 +358,18 @@ class RecordService : Service() {
             }
         }
         return START_NOT_STICKY
+    }
+
+    /** Android 15: se acabó el tiempo diario. Hay que parar de inmediato o el sistema cierra la app. */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        running.keys.toList().forEach { id ->
+            limited.add(id)
+            running[id]?.cancel()
+            Recorder.get(id)?.let { Recorder.closeFile(it, LIMIT) }
+        }
+        locks(false)
+        if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
     }
 
     private fun goForeground() {
@@ -369,17 +450,10 @@ class RecordService : Service() {
         } catch (e: Exception) {
             lastErr = "No se pudo guardar el archivo."
         } finally {
-            val cur = Recorder.get(r.id) ?: r
-            val size = file.length()
-            val ok = size > 2_000_000
-            Recorder.update(cur.copy(
-                status = if (ok) Recorder.DONE else Recorder.FAILED,
-                bytes = size,
-                end = if (System.currentTimeMillis() < cur.end) System.currentTimeMillis() else cur.end,
-                err = if (ok) (if (lastErr.isNotBlank() && System.currentTimeMillis() < cur.end - 60_000) "Se detuvo antes: $lastErr" else "") else lastErr.ifBlank { "El canal no mandó video." },
-            ))
+            val byLimit = limited.remove(r.id)
+            if (!byLimit) Recorder.closeFile(Recorder.get(r.id) ?: r, lastErr)
             running.remove(r.id)
-            refreshNotif()
+            if (!byLimit) refreshNotif()
             finishIfIdle()
         }
     }

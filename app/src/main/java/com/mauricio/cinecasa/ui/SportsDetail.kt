@@ -78,12 +78,14 @@ fun EventSheet(ev: SpEvent, c: Catalog, sportsCats: Set<String>, onDismiss: () -
     val nav = LocalNav.current
     val scope = rememberCoroutineScope()
     val fr = remember { FocusRequester() }
-    var chans by remember(ev.key) { mutableStateOf(Sports.channelsFor(ev, c, sportsCats)) }
+    val byName = rememberChannels(ev, c, sportsCats)
+    var fromGuide by remember(ev.key) { mutableStateOf(emptyList<Channel>()) }
+    val chans = remember(byName, fromGuide) { (fromGuide + byName.orEmpty()).distinctBy { it.id } }
     var scanning by remember { mutableStateOf(false) }
     var scanned by remember { mutableStateOf(false) }
     var recDlg by remember { mutableStateOf(false) }
     val recs by Recorder.list.collectAsState()
-    val rec = recs.firstOrNull { it.evKey == ev.key && (it.scheduled || it.recording) }
+    val rec = recs.firstOrNull { it.covers(ev.key) && (it.scheduled || it.recording) }
     val teams by Teams.list.collectAsState()
     val rv by Teams.revealed.collectAsState()
     val ns by Teams.noSpoil.collectAsState()
@@ -120,7 +122,8 @@ fun EventSheet(ev: SpEvent, c: Catalog, sportsCats: Set<String>, onDismiss: () -
             Text("Dónde verlo", color = C.Low, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             if (chans.isEmpty()) {
                 Text(
-                    if (scanned) "No lo encontré en la guía de tus canales de deportes. Búscalo en «Canales de deportes»."
+                    if (byName == null) "Buscando en tus canales…"
+                    else if (scanned) "No lo encontré en la guía de tus canales de deportes. Búscalo en «Canales de deportes»."
                     else "No encontré el canal por su nombre." + (if (ev.tv.isNotEmpty()) " Lo transmite: ${ev.tv.joinToString(", ")}." else ""),
                     color = C.Mid, fontSize = 13.sp,
                 )
@@ -134,8 +137,7 @@ fun EventSheet(ev: SpEvent, c: Catalog, sportsCats: Set<String>, onDismiss: () -
                     if (!scanning) {
                         scanning = true
                         scope.launch {
-                            val more = Sports.scanEpg(ev, c, sportsCats)
-                            chans = (more + chans).distinctBy { it.id }
+                            fromGuide = Sports.scanEpg(ev, c, sportsCats)
                             scanning = false; scanned = true
                         }
                     }
@@ -192,7 +194,7 @@ fun EventSheet(ev: SpEvent, c: Catalog, sportsCats: Set<String>, onDismiss: () -
             ActionButton("Cerrar", onDismiss)
         }
     }
-    LaunchedEffect(Unit) { delay(120); runCatching { fr.requestFocus() } }
+    LaunchedEffect(byName != null) { delay(120); runCatching { fr.requestFocus() } }
     if (recDlg) RecordEventDialog(ev, chans, c, sportsCats) { recDlg = false }
 }
 
@@ -207,11 +209,40 @@ fun playRecording(r: Recorder.Rec, nav: Nav) {
 }
 
 // ======================================================================
+// Permiso de alarmas exactas (Android 14 o más lo trae apagado)
+// ======================================================================
+/** ¿Android deja empezar a grabar con la app cerrada? Se vuelve a revisar al regresar de los ajustes. */
+@Composable
+private fun rememberCanExact(): Boolean {
+    var ok by remember { mutableStateOf(Recorder.canExact()) }
+    PauseInBackground(onStop = {}, onStart = {
+        ok = Recorder.canExact()
+        if (ok) Recorder.rescheduleAll()
+    })
+    return ok
+}
+
+private fun pendingText(r: Recorder.Rec) =
+    "Quedó anotada para ${whenLabel(r.start)}, pero falta un permiso: así como está, solo grabará si CineCasa está abierta a esa hora."
+
+/** Explica que sin el permiso no graba con la app cerrada y abre el ajuste. */
+@Composable
+private fun AlarmNotice(exact: Boolean, short: Boolean = false) {
+    if (exact) return
+    val ctx = LocalContext.current
+    var noSettings by remember { mutableStateOf(false) }
+    if (!short) Text("Sin el permiso «Alarmas y recordatorios», solo grabará si CineCasa está abierta a esa hora.", color = C.Warn, fontSize = 12.sp)
+    if (noSettings) Text("Este aparato no deja abrir ese ajuste desde aquí. Búscalo en Ajustes → Aplicaciones → CineCasa → Alarmas y recordatorios, o deja CineCasa abierta a la hora de grabar.", color = C.Warn, fontSize = 12.sp)
+    else ActionButton("Permitir alarmas", { noSettings = !Recorder.openExactSettings(ctx) })
+}
+
+// ======================================================================
 // Grabar un partido
 // ======================================================================
 @Composable
 fun RecordEventDialog(ev: SpEvent, candidates: List<Channel>, c: Catalog, sportsCats: Set<String>, onDone: () -> Unit) {
-    val ctx = LocalContext.current
+    val exact = rememberCanExact()
+    var scheduled by remember { mutableStateOf(false) }
     val fr = remember { FocusRequester() }
     var ch by remember { mutableStateOf(candidates.firstOrNull()) }
     var choosing by remember { mutableStateOf(candidates.isEmpty()) }
@@ -221,7 +252,7 @@ fun RecordEventDialog(ev: SpEvent, candidates: List<Channel>, c: Catalog, sports
     val end = (if (ev.live) maxOf(ev.start + ev.durationMs, System.currentTimeMillis() + 90 * 60_000) else ev.start + ev.durationMs) + extra * 60_000L
     val need = Recorder.estimate(end - start)
     val free = Recorder.freeBytes()
-    val pool = remember(c, sportsCats) { c.visChannels.filter { it.cat in sportsCats }.ifEmpty { c.visChannels }.take(400) }
+    val pool = remember(c, sportsCats) { c.channelsIn(sportsCats).ifEmpty { c.visChannels }.take(400) }
 
     Dialog(onDismissRequest = onDone, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
@@ -231,8 +262,9 @@ fun RecordEventDialog(ev: SpEvent, candidates: List<Channel>, c: Catalog, sports
             Text("Grabar ${ev.title}", color = C.Hi, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 2)
             val msg = done
             if (msg != null) {
-                Text(msg, color = C.Mid, fontSize = 15.sp)
-                ActionButton("Listo", onDone, Modifier.focusRequester(fr), primary = true)
+                Text(if (scheduled && exact && msg.startsWith("Quedó anotada")) "Listo. Ya con el permiso, grabará aunque CineCasa esté cerrada." else msg, color = C.Mid, fontSize = 15.sp)
+                if (scheduled) AlarmNotice(exact, short = true)
+                ActionButton(if (scheduled && !exact) "Entendido" else "Listo", onDone, Modifier.focusRequester(fr), primary = true)
                 LaunchedEffect(Unit) { delay(100); runCatching { fr.requestFocus() } }
                 return@Column
             }
@@ -264,16 +296,15 @@ fun RecordEventDialog(ev: SpEvent, candidates: List<Channel>, c: Catalog, sports
                 Text("Ocupará unos ${bytes(need)}; tienes ${bytes(free)} libres.", color = if (free < need) C.Warn else C.Mid, fontSize = 13.sp)
                 if (free < need) Text("Puede no alcanzar el espacio: se guardará hasta donde quepa. Borra grabaciones o descargas viejas.", color = C.Warn, fontSize = 12.sp)
                 Text("Deja la tele conectada a la corriente y al internet (la pantalla puede estar apagada). Mientras graba, usa una de las pantallas de tu cuenta del proveedor.", color = C.Low, fontSize = 12.sp)
-                if (!Recorder.canExact()) {
-                    Text("Para que empiece a la hora exacta, Android pide permitir «Alarmas y recordatorios» para CineCasa.", color = C.Warn, fontSize = 12.sp)
-                    ActionButton("Permitir alarmas", { Recorder.exactSettingsIntent()?.let { runCatching { ctx.startActivity(it) } } })
-                }
+                if (start > System.currentTimeMillis() + 20_000) AlarmNotice(exact)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ActionButton(if (start <= System.currentTimeMillis() + 20_000) "Grabar ahora" else "Programar grabación", {
                         val k = sel ?: return@ActionButton
                         val r = Recorder.schedule(k, ev.title, start, end, ev.key, "")
+                        scheduled = r.start > System.currentTimeMillis() + 20_000
                         done = if (r.start <= System.currentTimeMillis() + 20_000) "Ya está grabando. Puedes verlo desde el inicio en Descargas → Grabaciones."
-                        else "Listo. Se grabará ${whenLabel(r.start)} en ${k.name}. Cuando llegues, lo encuentras en Descargas → Grabaciones (o en Deportes, en las opciones del partido)."
+                        else if (!exact) pendingText(r)
+                        else "Listo. Se grabará ${whenLabel(r.start)} en ${k.name}. Cuando llegues, lo encuentras en Descargas → Grabaciones (o en ${if (ev.sp == "mma") "Peleas, en su cartelera" else "Deportes, en las opciones del partido"})."
                     }, Modifier.focusRequester(fr), primary = true, icon = Icons.Filled.FiberManualRecord)
                     ActionButton("Cancelar", onDone)
                 }
@@ -289,7 +320,8 @@ fun RecordChannelDialog(ch: Channel, onDone: () -> Unit) {
     val fr = remember { FocusRequester() }
     val epg = rememberEpg(ch, 0)
     var done by remember { mutableStateOf<String?>(null) }
-    val ctx = LocalContext.current
+    val exact = rememberCanExact()
+    var scheduled by remember { mutableStateOf(false) }
     Dialog(onDismissRequest = onDone, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             Modifier.cardWidth(560.dp).heightIn(max = 640.dp).background(C.Panel, RoundedCornerShape(16.dp)).verticalScroll(rememberScrollState()).padding(24.dp),
@@ -298,13 +330,15 @@ fun RecordChannelDialog(ch: Channel, onDone: () -> Unit) {
             Text("Grabar ${ch.name}", color = C.Hi, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 2)
             val msg = done
             if (msg != null) {
-                Text(msg, color = C.Mid, fontSize = 15.sp)
-                ActionButton("Listo", onDone, Modifier.focusRequester(fr), primary = true)
+                Text(if (scheduled && exact && msg.startsWith("Quedó anotada")) "Listo. Ya con el permiso, grabará aunque CineCasa esté cerrada." else msg, color = C.Mid, fontSize = 15.sp)
+                if (scheduled) AlarmNotice(exact, short = true)
+                ActionButton(if (scheduled && !exact) "Entendido" else "Listo", onDone, Modifier.focusRequester(fr), primary = true)
                 return@Column
             }
             fun go(title: String, s: Long, e: Long) {
                 val r = Recorder.schedule(ch, title, s, e)
-                done = if (r.start <= System.currentTimeMillis() + 20_000) "Grabando hasta las ${TextUtil.hhmm(r.end)}. Está en Descargas → Grabaciones." else "Listo. Se grabará ${whenLabel(r.start)}. Está en Descargas → Grabaciones."
+                scheduled = r.start > System.currentTimeMillis() + 20_000
+                done = if (r.start <= System.currentTimeMillis() + 20_000) "Grabando hasta las ${TextUtil.hhmm(r.end)}. Está en Descargas → Grabaciones." else if (!exact) pendingText(r) else "Listo. Se grabará ${whenLabel(r.start)}. Está en Descargas → Grabaciones."
             }
             val now = System.currentTimeMillis()
             Text("Desde ahora", color = C.Low, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
@@ -315,13 +349,14 @@ fun RecordChannelDialog(ch: Channel, onDone: () -> Unit) {
             }
             if (epg.isNotEmpty()) {
                 Text("De la guía", color = C.Low, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                epg.take(5).forEachIndexed { i, e: EpgItem ->
-                    val s = if (i == 0) now else e.start - 2 * 60_000
-                    ActionButton((if (i == 0) "Lo que queda de: " else "${whenLabel(e.start)}  ") + e.title, { go(e.title, s, e.end + 5 * 60_000) }, Modifier.fillMaxWidth())
+                epg.take(5).forEach { e: EpgItem ->
+                    val on = e.start <= now
+                    val s = if (on) now else maxOf(now, e.start - 2 * 60_000)
+                    ActionButton((if (on) "Lo que queda de: " else "${whenLabel(e.start)}  ") + e.title, { go(e.title, s, e.end + 5 * 60_000) }, Modifier.fillMaxWidth())
                 }
             }
             Text("Ocupa unos ${bytes(Recorder.BYTES_PER_HOUR)} por hora; tienes ${bytes(Recorder.freeBytes())} libres. Mientras graba, usa una de las pantallas de tu cuenta.", color = C.Low, fontSize = 12.sp)
-            if (!Recorder.canExact()) ActionButton("Permitir alarmas (para grabar a la hora exacta)", { Recorder.exactSettingsIntent()?.let { runCatching { ctx.startActivity(it) } } })
+            if (epg.any { it.start > now }) AlarmNotice(exact)
             ActionButton("Cancelar", onDone)
         }
     }
@@ -472,7 +507,7 @@ fun TeamBody(lg: String, team: SpTeam, page: com.mauricio.cinecasa.data.SpTeamPa
                                 Text(rememberSpanish(n.t), color = C.Hi, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 if (n.d.isNotBlank()) Text(rememberSpanish(n.d), color = C.Mid, fontSize = 13.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
                                 val at = Sports.parseTime(n.at)
-                                if (at > 0) Text(whenLabel(at), color = C.Low, fontSize = 11.sp)
+                                if (at > 0) Text(whenLabel(at), color = C.Low, fontSize = 12.sp)
                             }
                         }
                     }
@@ -487,7 +522,7 @@ fun TeamBody(lg: String, team: SpTeam, page: com.mauricio.cinecasa.data.SpTeamPa
 @Composable
 private fun StatPill(label: String, value: String) {
     Column(Modifier.background(Color(0x22FFFFFF), RoundedCornerShape(10.dp)).padding(horizontal = 12.dp, vertical = 6.dp)) {
-        Text(label, color = C.Mid, fontSize = 11.sp)
+        Text(label, color = C.Mid, fontSize = 12.sp)
         Text(value, color = C.Hi, fontSize = 16.sp, fontWeight = FontWeight.Bold)
     }
 }
@@ -578,7 +613,7 @@ fun TeamPickerDialog(onDone: () -> Unit) {
             Text("Mis equipos", color = C.Hi, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text("Elige los equipos que sigues. Te avisamos cuando jueguen y verás sus partidos, tabla, lesionados y noticias.", color = C.Mid, fontSize = 13.sp)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(Sports.leagues, key = { it.k }) { l ->
+                items(Sports.leagues.filter { it.k != "ufc" }, key = { it.k }) { l ->
                     Pill(l.short, lg == l.k, { lg = l.k }, if (l.k == "lmp") Modifier.focusRequester(fr) else Modifier)
                 }
             }

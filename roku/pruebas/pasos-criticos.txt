@@ -1,0 +1,35 @@
+# Casos [SIM] del crítico
+# 1: Buscar con lista lenta, unir a mi cuenta, cancelar y volver a Buscar
+modo lento
+w 2
+k ok
+w 4
+k left up ok
+w 1
+k back
+w 1
+k down*9 ok
+w 2
+k ok
+w 3
+s h1-unir
+k ok
+w 2
+k back
+w 3
+k left up*9 ok
+w 25
+modo
+s h1-buscar
+# 3: película sin información del proveedor
+modo sininfo
+k back
+w 1
+k down*3 ok
+w 5
+k down ok
+w 4
+s h3-sininfo
+k back back back
+w 1
+modo

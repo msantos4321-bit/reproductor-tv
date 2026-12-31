@@ -26,7 +26,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bookmarks
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.SportsMma
+import androidx.compose.ui.platform.testTag
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LiveTv
@@ -87,6 +90,9 @@ sealed interface Route {
     data class Team(val lg: String, val team: com.mauricio.cinecasa.data.SpTeam) : Route
     data class Game(val ev: com.mauricio.cinecasa.data.SpEvent) : Route
     data class Table(val lg: String) : Route
+    data object Fights : Route
+    data class FightCard(val id: String) : Route
+    data object Guide : Route
     data object MyList : Route
     data object Downloads : Route
     data object More : Route
@@ -106,6 +112,8 @@ class Nav(
     val playLive: (List<Channel>, Int) -> Unit,
     val memory: (String) -> FocusMemory,
     val state: MutableMap<String, Any>,
+    /** Pantalla que se está viendo (para no abrir algo tarde, cuando ya te fuiste a otra). */
+    val top: () -> Any? = { null },
 )
 
 val LocalNav = staticCompositionLocalOf<Nav> { error("sin navegación") }
@@ -165,11 +173,18 @@ private fun ProfileGate() {
         !ready -> CenterMessage("Cargando perfiles…", loading = true)
         manageProfilesOpen.value -> ProfileManager { manageProfilesOpen.value = false }
         cur == null -> ProfilePicker(onManage = { manageProfilesOpen.value = true })
-        else -> key(cur.id) { Shell() }
+        else -> CatalogGate(cur.kids) { key(cur.id) { Shell() } }
     }
     val pend = pendingPairCode.value
     if (cur != null && (pend != null || addDeviceOpen.value)) AddDeviceDialog({ pendingPairCode.value = null; addDeviceOpen.value = false }, pend ?: "")
     if (rokuOpen.value) RokuInstallDialog { rokuOpen.value = false }
+}
+
+/** Nada se dibuja mientras el catálogo siga filtrado para el otro tipo de perfil: ni un cuadro del adulto en el infantil. */
+@Composable
+internal fun CatalogGate(kids: Boolean, content: @Composable () -> Unit) {
+    val c by Repo.catalog.collectAsState()
+    if (c.view.kids == kids) content() else CenterMessage("Preparando el perfil…", loading = true)
 }
 
 @Composable
@@ -190,9 +205,19 @@ private fun Shell() {
         if (autoStarted || catalogNow.channels.isEmpty()) return@LaunchedEffect
         autoStarted = true
         if (!Prefs.startOnLive) return@LaunchedEffect
-        val last = catalogNow.channelById[com.mauricio.cinecasa.data.Library.lastChannel] ?: return@LaunchedEffect
-        val list = com.mauricio.cinecasa.data.Library.recentChannels.value.mapNotNull { catalogNow.channelById[it] }.ifEmpty { listOf(last) }
+        val last = catalogNow.channelById[com.mauricio.cinecasa.data.Library.lastChannel]?.takeIf { catalogNow.visibleCat(it.cat) } ?: return@LaunchedEffect
+        val list = com.mauricio.cinecasa.data.Library.recentChannels.value.mapNotNull { catalogNow.channelById[it] }.filter { catalogNow.visibleCat(it.cat) }.ifEmpty { listOf(last) }
         stack.add(Route.LivePlay(list, list.indexOf(last).coerceAtLeast(0)))
+    }
+
+    // Grabando con una cuenta de una sola pantalla, abrir otro video puede cortar la grabación: se pregunta antes
+    val recording = rememberRecording()
+    val recNow by androidx.compose.runtime.rememberUpdatedState(recording)
+    var askPlay by remember { mutableStateOf<Route?>(null) }
+    LaunchedEffect(recording) { if (recording && Prefs.maxCons == 0) Repo.accountInfo() }
+    fun open(r: Route) {
+        val local = r is Route.Play && r.items.getOrNull(r.start)?.let { it.kind == "rec" || com.mauricio.cinecasa.data.Downloads.isDownloaded(it.key) } == true
+        if (recNow && Prefs.maxCons == 1 && !local) askPlay = r else stack.add(r)
     }
 
     val nav = remember {
@@ -201,13 +226,14 @@ private fun Shell() {
                 val top = stack.last()
                 if (isTopLevel(r) && isTopLevel(top)) {
                     stack.clear(); stack.add(r)
-                } else stack.add(r)
+                } else if (r is Route.MultiView) open(r) else stack.add(r)
             },
             back = { if (stack.size > 1) stack.removeAt(stack.lastIndex) },
-            play = { items, start, pos -> stack.add(Route.Play(items, start, pos)) },
-            playLive = { ch, i -> stack.add(Route.LivePlay(ch, i)) },
+            play = { items, start, pos -> open(Route.Play(items, start, pos)) },
+            playLive = { ch, i -> open(Route.LivePlay(ch, i)) },
             memory = { k -> memories.getOrPut(k) { FocusMemory() } },
             state = state,
+            top = { stack.lastOrNull() },
         )
     }
 
@@ -219,17 +245,19 @@ private fun Shell() {
     CompositionLocalProvider(LocalNav provides nav) {
         val ls = loadState
         val catalog by Repo.catalog.collectAsState()
-        val emptyCatalog = catalog.movies.isEmpty() && catalog.shows.isEmpty() && catalog.channels.isEmpty()
+        val emptyCatalog = catalog.empty
+        // Sin catálogo, estas pantallas saldrían en blanco; Descargas, Ajustes y Deportes sí funcionan
+        val needsCatalog = top == Route.Guide || top == Route.Home || top is Route.Movies || top is Route.Series || top is Route.Search || top == Route.Live || top == Route.SportsLive
         when {
             emptyCatalog && (ls is LoadState.Loading || ls is LoadState.Idle) ->
                 CenterMessage("Preparando tu catálogo", (ls as? LoadState.Loading)?.msg ?: "Un momento…", loading = true)
-            emptyCatalog && ls is LoadState.Error ->
-                CenterMessage("No se pudo cargar tu catálogo", ls.msg) {
+            emptyCatalog && (ls is LoadState.Error || needsCatalog) ->
+                CenterMessage("No se pudo cargar tu catálogo", (ls as? LoadState.Error)?.msg ?: "Revisa tu internet. Si todo lo demás funciona, revisa tu servicio aquí mismo.") {
                     val admin = Profiles.current.value?.admin == true
                     Wrap(gap = 12.dp) {
                         ActionButton("Reintentar", { Repo.start(force = true) }, primary = true)
                         ActionButton("Revisar mi servicio", { checkDlg = true })
-                        if (com.mauricio.cinecasa.data.Downloads.list.value.any { it.finished })
+                        if (com.mauricio.cinecasa.data.Downloads.forProfile(com.mauricio.cinecasa.data.Downloads.list.value, Profiles.current.value?.kids == true, Repo.catalog.value).any { it.finished })
                             ActionButton("Ver mis descargas", { stack.clear(); stack.add(Route.Downloads); Repo.markOffline() })
                         // La liga la pone el vendedor: el cliente no la cambia aquí
                         if (admin && !Prefs.vendorServer) ActionButton("Cambiar servidor", { serverDlg = true })
@@ -257,7 +285,10 @@ private fun Shell() {
                         is Route.Team -> key(top) { TeamScreen(top.lg, top.team) }
                         is Route.Game -> key(top) { GameScreen(top.ev) }
                         is Route.Table -> key(top) { TableScreen(top.lg) }
-                        Route.MyList -> MyListScreen()
+                        Route.Fights -> FightsScreen()
+                        is Route.FightCard -> key(top) { FightCardScreen(top.id) }
+                        Route.Guide -> GuideScreen()
+                        Route.MyList -> MySpaceScreen()
                         Route.Downloads -> DownloadsScreen()
                         Route.Settings -> SettingsScreen()
                         else -> {}
@@ -272,7 +303,22 @@ private fun Shell() {
         val watching = top is Route.Play || top is Route.LivePlay || top is Route.MultiView
         Box(Modifier.fillMaxSize()) {
             SportsWatcher(playing = watching)
+            AlertWatcher()
             if (watching) MiniScore()
+        }
+    }
+
+    askPlay?.let { r ->
+        ConfirmDialog("Se está grabando", "Tu cuenta permite una sola pantalla a la vez: si abres este video, la grabación puede cortarse.",
+            "Verlo de todos modos", { askPlay = null; stack.add(r) }, { askPlay = null })
+    }
+    openNotice.value?.let { n ->
+        ConfirmDialog(n.title, n.text, n.action, { openNotice.value = null; n.run() }, { openNotice.value = null }, cancel = "Cerrar")
+    }
+    if (opening.value) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Row(Modifier.background(C.Glass, RoundedCornerShape(12.dp)).padding(horizontal = 22.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Spinner(size = 26.dp)
+            Text("  Abriendo…", color = C.Hi, fontSize = 16.sp)
         }
     }
 
@@ -282,28 +328,35 @@ private fun Shell() {
 }
 
 private fun isTopLevel(r: Route) = r == Route.Home || r is Route.Search || r is Route.Movies || r is Route.Series ||
-    r == Route.Live || r == Route.Sports || r == Route.MyList || r == Route.Settings || r == Route.Downloads || r == Route.More
+    r == Route.Live || r == Route.Guide || r == Route.Sports || r == Route.Fights || r == Route.MyList || r == Route.Settings || r == Route.Downloads || r == Route.More
 
-private data class NavItem(val label: String, val icon: ImageVector, val route: Route, val match: (Route) -> Boolean)
+internal data class NavItem(val label: String, val icon: ImageVector, val route: Route, val match: (Route) -> Boolean)
 
-private val navItems = listOf(
+internal val navItems = listOf(
     NavItem("Buscar", Icons.Filled.Search, Route.Search()) { it is Route.Search },
     NavItem("Inicio", Icons.Filled.Home, Route.Home) { it == Route.Home },
+    NavItem("En vivo", Icons.Filled.LiveTv, Route.Live) { it == Route.Live },
+    NavItem("Guía", Icons.Filled.CalendarMonth, Route.Guide) { it == Route.Guide },
     NavItem("Películas", Icons.Filled.Movie, Route.Movies()) { it is Route.Movies },
     NavItem("Series", Icons.Filled.Tv, Route.Series()) { it is Route.Series },
-    NavItem("TV en vivo", Icons.Filled.LiveTv, Route.Live) { it == Route.Live },
     NavItem("Deportes", Icons.Filled.EmojiEvents, Route.Sports) { it == Route.Sports || it == Route.SportsLive || it is Route.Team || it is Route.Game || it is Route.Table },
-    NavItem("Mi lista", Icons.Filled.Bookmarks, Route.MyList) { it == Route.MyList },
+    NavItem("Peleas", Icons.Filled.SportsMma, Route.Fights) { it == Route.Fights || it is Route.FightCard },
+    NavItem("Mi espacio", Icons.Filled.Person, Route.MyList) { it == Route.MyList },
     NavItem("Descargas", Icons.Filled.Download, Route.Downloads) { it == Route.Downloads },
     NavItem("Ajustes", Icons.Filled.Settings, Route.Settings) { it == Route.Settings },
 )
 
+/** En un perfil infantil no hay Peleas. */
+internal fun menuFor(kids: Boolean) = if (kids) navItems.filter { it.route != Route.Fights } else navItems
+
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun Sidebar(current: Route, onSelect: (Route) -> Unit) {
+internal fun Sidebar(current: Route, onSelect: (Route) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
-    val requesters = remember { List(navItems.size) { FocusRequester() } }
-    val sel = navItems.indexOfFirst { it.match(current) }.coerceAtLeast(0)
+    val me by Profiles.current.collectAsState()
+    val items = menuFor(me?.kids == true)
+    val requesters = remember(items.size) { List(items.size) { FocusRequester() } }
+    val sel = items.indexOfFirst { it.match(current) }.coerceAtLeast(0)
     Column(
         Modifier
             .fillMaxHeight()
@@ -312,35 +365,34 @@ private fun Sidebar(current: Route, onSelect: (Route) -> Unit) {
             .onFocusChanged { expanded = it.hasFocus }
             .focusProperties { enter = { requesters[sel] } }
             .focusGroup()
-            .padding(horizontal = 12.dp, vertical = 20.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.Center,
     ) {
-        val me by Profiles.current.collectAsState()
         me?.let { p ->
             Surface(
                 onClick = { Profiles.signOut() },
-                modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp).testTag("menu:perfil"),
                 shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
                 scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
                 colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, contentColor = C.Mid, focusedContainerColor = C.Accent, focusedContentColor = C.OnAccent),
             ) {
-                Row(Modifier.padding(horizontal = 7.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Avatar(p, 32.dp)
+                Row(Modifier.padding(horizontal = 9.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Avatar(p, 28.dp)
                     if (expanded) {
                         Spacer(Modifier.width(12.dp))
                         Column {
                             Text(p.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                            Text("Cambiar perfil", fontSize = 11.sp, maxLines = 1)
+                            Text("Cambiar perfil", fontSize = 12.sp, maxLines = 1)
                         }
                     }
                 }
             }
         }
-        navItems.forEachIndexed { i, item ->
+        items.forEachIndexed { i, item ->
             val shape = RoundedCornerShape(10.dp)
             Surface(
                 onClick = { onSelect(item.route) },
-                modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp).focusRequester(requesters[i]),
+                modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp).focusRequester(requesters[i]).testTag("menu:${item.label}"),
                 shape = ClickableSurfaceDefaults.shape(shape),
                 scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
                 colors = ClickableSurfaceDefaults.colors(
@@ -350,8 +402,8 @@ private fun Sidebar(current: Route, onSelect: (Route) -> Unit) {
                     focusedContentColor = C.OnAccent,
                 ),
             ) {
-                Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(item.icon, item.label, Modifier.size(22.dp))
+                Row(Modifier.padding(horizontal = 13.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(item.icon, item.label, Modifier.size(20.dp))
                     if (expanded) {
                         Spacer(Modifier.width(14.dp))
                         Text(item.label, fontSize = 15.sp, fontWeight = if (i == sel) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
@@ -373,7 +425,7 @@ fun ConfirmDialog(title: String, message: String, confirm: String, onConfirm: ()
             Text(title, color = C.Hi, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text(message, color = C.Mid, fontSize = 15.sp)
             Spacer(Modifier.height(4.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Wrap(gap = 12.dp) {
                 ActionButton(cancel, onDismiss, Modifier.focusRequester(fr))
                 ActionButton(confirm, onConfirm, primary = true)
             }
@@ -391,8 +443,8 @@ private data class Tab(val label: String, val icon: ImageVector, val route: Rout
 private val phoneTabs = listOf(
     Tab("Inicio", Icons.Filled.Home, Route.Home) { it == Route.Home || it is Route.Movies || it is Route.Series },
     Tab("Buscar", Icons.Filled.Search, Route.Search()) { it is Route.Search },
-    Tab("En vivo", Icons.Filled.LiveTv, Route.Live) { it == Route.Live },
-    Tab("Deportes", Icons.Filled.EmojiEvents, Route.Sports) { it == Route.Sports || it == Route.SportsLive || it is Route.Team || it is Route.Game || it is Route.Table },
+    Tab("En vivo", Icons.Filled.LiveTv, Route.Live) { it == Route.Live || it == Route.Guide },
+    Tab("Deportes", Icons.Filled.EmojiEvents, Route.Sports) { it == Route.Fights || it is Route.FightCard || it == Route.Sports || it == Route.SportsLive || it is Route.Team || it is Route.Game || it is Route.Table },
     Tab("Más", Icons.Filled.Menu, Route.More) { it == Route.More || it == Route.MyList || it == Route.Settings || it == Route.Downloads },
 )
 
@@ -413,7 +465,10 @@ private fun PhoneShell(top: Route, canBack: Boolean) {
                 is Route.Team -> key(top) { TeamScreen(top.lg, top.team) }
                 is Route.Game -> key(top) { GameScreen(top.ev) }
                 is Route.Table -> key(top) { TableScreen(top.lg) }
-                Route.MyList -> MyListScreen()
+                Route.Fights -> FightsScreen()
+                is Route.FightCard -> key(top) { FightCardScreen(top.id) }
+                Route.Guide -> GuideScreen()
+                Route.MyList -> MySpaceScreen()
                 Route.Downloads -> DownloadsScreen()
                 Route.Settings -> SettingsScreen()
                 Route.More -> MoreScreen()
@@ -432,7 +487,7 @@ private fun PhoneShell(top: Route, canBack: Boolean) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Icon(t.icon, t.label, Modifier.size(24.dp), tint = if (sel) C.Accent else C.Low)
-                    Text(t.label, fontSize = 10.sp, color = if (sel) C.Accent else C.Low, fontWeight = FontWeight.Medium)
+                    Text(t.label, fontSize = 12.sp, color = if (sel) C.Accent else C.Low, fontWeight = FontWeight.Medium)
                 }
             }
         }
@@ -465,7 +520,9 @@ private fun MoreScreen() {
             }
         }
         Group {
-            MoreRow(Icons.Filled.Bookmarks, "Mi lista") { nav.go(Route.MyList) }
+            MoreRow(Icons.Filled.Person, "Mi espacio") { nav.go(Route.MyList) }
+            if (me?.kids != true) MoreRow(Icons.Filled.SportsMma, "Peleas: UFC y box") { nav.go(Route.Fights) }
+            MoreRow(Icons.Filled.CalendarMonth, "Guía de programas") { nav.go(Route.Guide) }
             MoreRow(Icons.Filled.Movie, "Películas") { nav.go(Route.Movies()) }
             MoreRow(Icons.Filled.Tv, "Series") { nav.go(Route.Series()) }
             MoreRow(Icons.Filled.Download, "Descargas y grabaciones", last = true) { nav.go(Route.Downloads) }

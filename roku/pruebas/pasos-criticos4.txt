@@ -1,0 +1,11 @@
+# 3: pelicula sin informacion del proveedor: igual se puede ver
+modo sininfo
+w 2
+k ok
+w 5
+k left down*3 ok
+w 6
+k down ok
+w 4
+s h3-sininfo
+modo

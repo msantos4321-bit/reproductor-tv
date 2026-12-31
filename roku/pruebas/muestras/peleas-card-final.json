@@ -1,0 +1,498 @@
+{
+ "id": "600061401",
+ "org": "UFC",
+ "name": "UFC 335: Oliveira vs. Lopes",
+ "short": "UFC 335",
+ "date": "2026-12-13T02:00Z",
+ "first": "2026-12-12T22:00Z",
+ "st": "post",
+ "venue": "T-Mobile Arena",
+ "city": "Las Vegas, NV",
+ "tv": [
+  "Paramount+"
+ ],
+ "poster": "",
+ "bouts": 13,
+ "main": {
+  "id": "401913649",
+  "date": "2026-12-13T02:00Z",
+  "weight": "Peso ligero",
+  "rounds": 5,
+  "st": "post",
+  "a": {
+   "id": "2504169",
+   "name": "Charles Oliveira",
+   "short": "C. Oliveira",
+   "rec": "37-12",
+   "country": "Brasil",
+   "flag": "https://a.espncdn.com/i/teamlogos/countries/500/bra.png",
+   "photo": "https://a.espncdn.com/i/headshots/mma/players/full/2504169.png",
+   "win": false
+  },
+  "b": {
+   "id": "4881999",
+   "name": "Diego Lopes",
+   "short": "D. Lopes",
+   "rec": "29-8",
+   "country": "Brasil",
+   "flag": "https://a.espncdn.com/i/teamlogos/countries/500/bra.png",
+   "photo": "https://a.espncdn.com/i/headshots/mma/players/full/4881999.png",
+   "win": true
+  },
+  "live": null,
+  "result": {
+   "method": "KO/TKO",
+   "round": 1,
+   "time": "0:58"
+  }
+ },
+ "sections": [
+  {
+   "name": "Cartelera estelar",
+   "date": "2026-12-13T02:00Z",
+   "bouts": [
+    {
+     "id": "401913649",
+     "date": "2026-12-13T02:00Z",
+     "weight": "Peso ligero",
+     "rounds": 5,
+     "st": "post",
+     "a": {
+      "id": "2504169",
+      "name": "Charles Oliveira",
+      "short": "C. Oliveira",
+      "rec": "37-12",
+      "country": "Brasil",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/bra.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/2504169.png",
+      "win": false
+     },
+     "b": {
+      "id": "4881999",
+      "name": "Diego Lopes",
+      "short": "D. Lopes",
+      "rec": "29-8",
+      "country": "Brasil",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/bra.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/4881999.png",
+      "win": true
+     },
+     "live": null,
+     "result": {
+      "method": "KO/TKO",
+      "round": 1,
+      "time": "0:58"
+     }
+    },
+    {
+     "id": "401928327",
+     "date": "2026-12-13T02:00Z",
+     "weight": "Peso completo",
+     "rounds": 5,
+     "st": "post",
+     "a": {
+      "id": "4705658",
+      "name": "Alex Pereira",
+      "short": "A. Pereira",
+      "rec": "14-4",
+      "country": "Brasil",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/bra.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/4705658.png",
+      "win": true
+     },
+     "b": {
+      "id": "4217395",
+      "name": "Sergei Pavlovich",
+      "short": "S. Pavlovich",
+      "rec": "21-4",
+      "country": "Rusia",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/rus.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/4217395.png",
+      "win": false
+     },
+     "live": null,
+     "result": {
+      "method": "KO/TKO",
+      "round": 2,
+      "time": "2:28"
+     }
+    },
+    {
+     "id": "401913651",
+     "date": "2026-12-13T02:00Z",
+     "weight": "Peso mosca",
+     "rounds": 3,
+     "st": "post",
+     "a": {
+      "id": "3027545",
+      "name": "Brandon Moreno",
+      "short": "B. Moreno",
+      "rec": "25-10-2",
+      "country": "México",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/mex.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/3027545.png",
+      "win": true
+     },
+     "b": {
+      "id": "4375156",
+      "name": "Charles Johnson",
+      "short": "C. Johnson",
+      "rec": "20-10",
+      "country": "Estados Unidos",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/4375156.png",
+      "win": false
+     },
+     "live": null,
+     "result": {
+      "method": "Decisión",
+      "round": 3,
+      "time": "5:00"
+     }
+    },
+    {
+     "id": "401938585",
+     "date": "2026-12-13T02:00Z",
+     "weight": "Catch Weight",
+     "rounds": 3,
+     "st": "post",
+     "a": {
+      "id": "2502364",
+      "name": "King Green",
+      "short": "K. Green",
+      "rec": "36-19-1",
+      "country": "Estados Unidos",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/2502364.png",
+      "win": false
+     },
+     "b": {
+      "id": "3894823",
+      "name": "Jared Gordon",
+      "short": "J. Gordon",
+      "rec": "22-10",
+      "country": "Estados Unidos",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/3894823.png",
+      "win": true
+     },
+     "live": null,
+     "result": {
+      "method": "Decisión",
+      "round": 3,
+      "time": "5:00"
+     }
+    },
+    {
+     "id": "401938150",
+     "date": "2026-12-13T02:00Z",
+     "weight": "Peso semicompleto",
+     "rounds": 3,
+     "st": "post",
+     "a": {
+      "id": "5292022",
+      "name": "Damian Pinas",
+      "short": "D. Pinas",
+      "rec": "12-1",
+      "country": "Aruba",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/aru.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/5292022.png",
+      "win": true
+     },
+     "b": {
+      "id": "5282842",
+      "name": "Chris Ewert",
+      "short": "C. Ewert",
+      "rec": "9-3",
+      "country": "Chile",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/chi.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/5282842.png",
+      "win": false
+     },
+     "live": null,
+     "result": {
+      "method": "KO/TKO",
+      "round": 1,
+      "time": "2:31"
+     }
+    }
+   ]
+  },
+  {
+   "name": "Preliminares",
+   "date": "2026-12-13T00:00Z",
+   "bouts": [
+    {
+     "id": "401936138",
+     "date": "2026-12-13T00:00Z",
+     "weight": "Peso gallo",
+     "rounds": 3,
+     "st": "post",
+     "a": {
+      "id": "4237015",
+      "name": "Kyler Phillips",
+      "short": "K. Phillips",
+      "rec": "12-6",
+      "country": "Estados Unidos",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/4237015.png",
+      "win": false
+     },
+     "b": {
+      "id": "4917037",
+      "name": "Ethyn Ewing",
+      "short": "E. Ewing",
+      "rec": "11-2",
+      "country": "Estados Unidos",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/4917037.png",
+      "win": true
+     },
+     "live": null,
+     "result": {
+      "method": "Decisión",
+      "round": 3,
+      "time": "5:00"
+     }
+    },
+    {
+     "id": "401937587",
+     "date": "2026-12-13T00:00Z",
+     "weight": "Peso ligero",
+     "rounds": 3,
+     "st": "post",
+     "a": {
+      "id": "4354421",
+      "name": "Chase Hooper",
+      "short": "C. Hooper",
+      "rec": "17-5-1",
+      "country": "Estados Unidos",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/4354421.png",
+      "win": false
+     },
+     "b": {
+      "id": "3163772",
+      "name": "Chris Padilla",
+      "short": "C. Padilla",
+      "rec": "18-6-1",
+      "country": "Estados Unidos",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/3163772.png",
+      "win": false
+     },
+     "live": null,
+     "result": {
+      "method": "Sin ganador",
+      "round": 2,
+      "time": "1:28"
+     }
+    },
+    {
+     "id": "401937588",
+     "date": "2026-12-13T00:00Z",
+     "weight": "Peso gallo",
+     "rounds": 3,
+     "st": "post",
+     "a": {
+      "id": "3961293",
+      "name": "Chris Gutierrez",
+      "short": "C. Gutierrez",
+      "rec": "22-8-2",
+      "country": "Estados Unidos",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/3961293.png",
+      "win": false
+     },
+     "b": {
+      "id": "5001014",
+      "name": "Cody Haddon",
+      "short": "C. Haddon",
+      "rec": "10-1",
+      "country": "Australia",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/aus.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/5001014.png",
+      "win": true
+     },
+     "live": null,
+     "result": {
+      "method": "Sumisión",
+      "round": 2,
+      "time": "1:36"
+     }
+    },
+    {
+     "id": "401930356",
+     "date": "2026-12-13T00:00Z",
+     "weight": "Catch Weight",
+     "rounds": 3,
+     "st": "post",
+     "a": {
+      "id": "5307124",
+      "name": "Quentin Pasley",
+      "short": "Q. Pasley",
+      "rec": "4-1",
+      "country": "Estados Unidos",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/5307124.png",
+      "win": false
+     },
+     "b": {
+      "id": "5122234",
+      "name": "Junior Tafa",
+      "short": "J. Tafa",
+      "rec": "8-6",
+      "country": "Australia",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/aus.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/5122234.png",
+      "win": true
+     },
+     "live": null,
+     "result": {
+      "method": "KO/TKO",
+      "round": 1,
+      "time": "3:54"
+     }
+    }
+   ]
+  },
+  {
+   "name": "Primeras peleas",
+   "date": "2026-12-12T22:00Z",
+   "bouts": [
+    {
+     "id": "401936998",
+     "date": "2026-12-12T22:00Z",
+     "weight": "Peso gallo femenino",
+     "rounds": 3,
+     "st": "post",
+     "a": {
+      "id": "4916251",
+      "name": "Jacqueline Cavalcanti",
+      "short": "J. Cavalcanti",
+      "rec": "10-3",
+      "country": "Portugal",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/por.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/4916251.png",
+      "win": false
+     },
+     "b": {
+      "id": "4916259",
+      "name": "Michelle Montague",
+      "short": "M. Montague",
+      "rec": "9-0",
+      "country": "Nueva Zelanda",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/nzl.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/4916259.png",
+      "win": true
+     },
+     "live": null,
+     "result": {
+      "method": "KO/TKO",
+      "round": 2,
+      "time": "2:20"
+     }
+    },
+    {
+     "id": "401938970",
+     "date": "2026-12-12T22:00Z",
+     "weight": "Peso pluma",
+     "rounds": 3,
+     "st": "post",
+     "a": {
+      "id": "5212854",
+      "name": "Malcolm Wellmaker",
+      "short": "M. Wellmaker",
+      "rec": "10-4",
+      "country": "Estados Unidos",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/5212854.png",
+      "win": false
+     },
+     "b": {
+      "id": "5145575",
+      "name": "John Yannis",
+      "short": "J. Yannis",
+      "rec": "11-5",
+      "country": "Estados Unidos",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/5145575.png",
+      "win": true
+     },
+     "live": null,
+     "result": {
+      "method": "Decisión",
+      "round": 3,
+      "time": "5:00"
+     }
+    },
+    {
+     "id": "401938971",
+     "date": "2026-12-12T22:00Z",
+     "weight": "Peso paja femenino",
+     "rounds": 3,
+     "st": "post",
+     "a": {
+      "id": "3115931",
+      "name": "Angela Hill",
+      "short": "A. Hill",
+      "rec": "20-16",
+      "country": "Estados Unidos",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/usa.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/3115931.png",
+      "win": true
+     },
+     "b": {
+      "id": "5157674",
+      "name": "Shanelle Dyer",
+      "short": "S. Dyer",
+      "rec": "8-2",
+      "country": "Inglaterra",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/eng.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/5157674.png",
+      "win": false
+     },
+     "live": null,
+     "result": {
+      "method": "Decisión",
+      "round": 3,
+      "time": "5:00"
+     }
+    },
+    {
+     "id": "401936140",
+     "date": "2026-12-12T22:00Z",
+     "weight": "Peso mosca",
+     "rounds": 3,
+     "st": "post",
+     "a": {
+      "id": "5310567",
+      "name": "Roque Conceição",
+      "short": "R. Conceição",
+      "rec": "13-3",
+      "country": "Brasil",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/bra.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/5310567.png",
+      "win": true
+     },
+     "b": {
+      "id": "5399264",
+      "name": "Nilson Rojas",
+      "short": "N. Rojas",
+      "rec": "9-2",
+      "country": "Chile",
+      "flag": "https://a.espncdn.com/i/teamlogos/countries/500/chi.png",
+      "photo": "https://a.espncdn.com/i/headshots/mma/players/full/5399264.png",
+      "win": false
+     },
+     "live": null,
+     "result": {
+      "method": "Decisión",
+      "round": 3,
+      "time": "5:00"
+     }
+    }
+   ]
+  }
+ ]
+}
