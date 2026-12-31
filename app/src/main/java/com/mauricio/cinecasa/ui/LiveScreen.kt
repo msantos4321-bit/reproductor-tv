@@ -225,7 +225,7 @@ fun LiveScreen(sportsOnly: Boolean = false) {
         ) {
             item { Text(if (sportsOnly) "Canales de deportes" else "TV en vivo", color = C.Hi, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 10.dp, bottom = 10.dp)) }
             item {
-                ActionButton("Guía de programas", { preview.stop(); nav.state["guide_cat"] = cat; nav.go(Route.Guide) }, Modifier.fillMaxWidth().padding(bottom = 6.dp), icon = Icons.Filled.CalendarMonth)
+                ActionButton("Guía", { preview.stop(); nav.state["guide_cat"] = cat; nav.go(Route.Guide) }, Modifier.fillMaxWidth().padding(bottom = 6.dp), icon = Icons.Filled.CalendarMonth)
                 ActionButton("Pantalla múltiple", { preview.stop(); nav.state.remove("mv_slots"); nav.go(Route.MultiView(list, focusedCh)) }, Modifier.fillMaxWidth().padding(bottom = 10.dp), icon = Icons.Filled.GridView)
             }
             items(cats, key = { it.first }) { (id, name) ->

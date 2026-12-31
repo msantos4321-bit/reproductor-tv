@@ -172,12 +172,12 @@ fun BrowseScreen(isSeries: Boolean, initialCat: String?) {
         }
         // Rejilla
         Column(Modifier.fillMaxSize().padding(top = 22.dp)) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(catName, color = C.Hi, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("${"%,d".format(tiles.size)} títulos · Idioma: ${lf.label.lowercase()} (cámbialo con el botón de la derecha)", color = C.Low, fontSize = 12.sp)
+            Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 70.dp)) { // a la derecha va el reloj
+                    Text(catName, color = C.Hi, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    Text("${"%,d".format(tiles.size)} ${if (tiles.size == 1) "título" else "títulos"}", color = C.Low, fontSize = 13.sp, maxLines = 1, modifier = Modifier.padding(start = 12.dp))
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
                     Pill(lf.label, lf.id != "all", { LangFilter.next() }, icon = Icons.Filled.Translate)
                     for ((k, label) in listOf("new" to "Recientes", "year" to "Año", "rating" to "Calificación", "az" to "A–Z")) {
                         Pill(label, sort == k, { sort = k; nav.state["sort_$kind"] = k })
