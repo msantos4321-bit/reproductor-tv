@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.mauricio.cinecasa.Bloque1Test" tests="17" skipped="0" failures="0" errors="0" timestamp="2026-12-31T17:57:17" hostname="runnervmtxfie" time="14.961">
+  <properties/>
+  <testcase name="soloVuelveACeroTrasDiezSegundosBien" classname="com.mauricio.cinecasa.Bloque1Test" time="7.55"/>
+  <testcase name="unCorteNoBorraLaGuiaVigente" classname="com.mauricio.cinecasa.Bloque1Test" time="2.53"/>
+  <testcase name="cambiarDeCuentaAMediaBajadaNoMezcla" classname="com.mauricio.cinecasa.Bloque1Test" time="2.157"/>
+  <testcase name="pantallaOcupadaEsperaAntesDeCadaIntento" classname="com.mauricio.cinecasa.Bloque1Test" time="0.036"/>
+  <testcase name="avisaAlIrseAlFondoYAlRegresar" classname="com.mauricio.cinecasa.Bloque1Test" time="1.375"/>
+  <testcase name="alTerminarOfreceElSiguiente" classname="com.mauricio.cinecasa.Bloque1Test" time="0.042"/>
+  <testcase name="reintentosDeUnCorte" classname="com.mauricio.cinecasa.Bloque1Test" time="0.052"/>
+  <testcase name="soloLaListaVaciaSeConserva" classname="com.mauricio.cinecasa.Bloque1Test" time="0.041"/>
+  <testcase name="buscarCanalesFueraDelHiloPrincipalDaLoMismo" classname="com.mauricio.cinecasa.Bloque1Test" time="0.061"/>
+  <testcase name="huecoEnLaGuiaNoEsAhora" classname="com.mauricio.cinecasa.Bloque1Test" time="0.035"/>
+  <testcase name="cuentaVencidaSinCatalogoLoExplica" classname="com.mauricio.cinecasa.Bloque1Test" time="0.074"/>
+  <testcase name="losEspecialesVanAlFinal" classname="com.mauricio.cinecasa.Bloque1Test" time="0.029"/>
+  <testcase name="memoriaDeVideoSegunElAparato" classname="com.mauricio.cinecasa.Bloque1Test" time="0.036"/>
+  <testcase name="respuestaVaciaOVencidaNoBorraElCatalogo" classname="com.mauricio.cinecasa.Bloque1Test" time="0.758"/>
+  <testcase name="alPararseAntesGuardaElMotivo" classname="com.mauricio.cinecasa.Bloque1Test" time="0.059"/>
+  <testcase name="alQuitarUnaTarjetaSigueLaVecina" classname="com.mauricio.cinecasa.Bloque1Test" time="0.063"/>
+  <testcase name="dosPartidosSeguidosConservanLosDosNombres" classname="com.mauricio.cinecasa.Bloque1Test" time="0.057"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

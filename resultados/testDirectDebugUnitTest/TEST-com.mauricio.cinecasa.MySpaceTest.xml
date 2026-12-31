@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.mauricio.cinecasa.MySpaceTest" tests="14" skipped="0" failures="0" errors="0" timestamp="2026-12-31T17:57:39" hostname="runnervmtxfie" time="0.48">
+  <properties/>
+  <testcase name="dosVersionesDelMismoTituloSonUna" classname="com.mauricio.cinecasa.MySpaceTest" time="0.024"/>
+  <testcase name="enDosCategoriasSeVeEnLasDosSinRepetirseEnTodo" classname="com.mauricio.cinecasa.MySpaceTest" time="0.034"/>
+  <testcase name="elTamanoDeSubtitulosSeRecuerdaPorSerie" classname="com.mauricio.cinecasa.MySpaceTest" time="0.04"/>
+  <testcase name="novedadesDeSerie" classname="com.mauricio.cinecasa.MySpaceTest" time="0.03"/>
+  <testcase name="nadaApareceDosVecesNiSePierde" classname="com.mauricio.cinecasa.MySpaceTest" time="0.11"/>
+  <testcase name="lasPeleasSeGuardanPorPerfil" classname="com.mauricio.cinecasa.MySpaceTest" time="0.048"/>
+  <testcase name="generosEnEspanolAunqueVenganMezclados" classname="com.mauricio.cinecasa.MySpaceTest" time="0.024"/>
+  <testcase name="conOchoSeParteSiHayGeneros" classname="com.mauricio.cinecasa.MySpaceTest" time="0.021"/>
+  <testcase name="filtroDeTiempoYYaVistas" classname="com.mauricio.cinecasa.MySpaceTest" time="0.022"/>
+  <testcase name="terminarDejaElTituloEnYaVistas" classname="com.mauricio.cinecasa.MySpaceTest" time="0.031"/>
+  <testcase name="demostracionSinTitulosQueReproducenOtraCosa" classname="com.mauricio.cinecasa.MySpaceTest" time="0.024"/>
+  <testcase name="conCeroYConCinco" classname="com.mauricio.cinecasa.MySpaceTest" time="0.023"/>
+  <testcase name="eligePorMiNoRepiteNiProponeLoEmpezado" classname="com.mauricio.cinecasa.MySpaceTest" time="0.023"/>
+  <testcase name="reglasDelReproductor" classname="com.mauricio.cinecasa.MySpaceTest" time="0.024"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

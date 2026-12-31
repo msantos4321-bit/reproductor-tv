@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.mauricio.cinecasa.PantallasTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-31T17:57:39" hostname="runnervmtxfie" time="1.249">
+  <properties/>
+  <testcase name="alVolverABuscarSigueAhiLoEncontrado" classname="com.mauricio.cinecasa.PantallasTest" time="0.167"/>
+  <testcase name="inicioMuestraSusFilas" classname="com.mauricio.cinecasa.PantallasTest" time="0.593"/>
+  <testcase name="quitarDeContinuarViendoPasaALaVecinaYNoLaAbre" classname="com.mauricio.cinecasa.PantallasTest" time="0.332"/>
+  <testcase name="peliculasMuestraLaRejilla" classname="com.mauricio.cinecasa.PantallasTest" time="0.157"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

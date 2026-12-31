@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.mauricio.cinecasa.Critica2Test" tests="16" skipped="0" failures="0" errors="0" timestamp="2026-12-31T17:57:35" hostname="runnervmtxfie" time="0.704">
+  <properties/>
+  <testcase name="elFiltroDeUnCatalogoNoCambiaAMedias" classname="com.mauricio.cinecasa.Critica2Test" time="0.033"/>
+  <testcase name="quedaEnSingularYSinCeroMinutos" classname="com.mauricio.cinecasa.Critica2Test" time="0.028"/>
+  <testcase name="trasRecibirLaAlarmaNoQuedaOtraProgramada" classname="com.mauricio.cinecasa.Critica2Test" time="0.075"/>
+  <testcase name="losDosApellidosOElNombreCompletoSiGanan" classname="com.mauricio.cinecasa.Critica2Test" time="0.036"/>
+  <testcase name="cadaPerfilVeLoSuyoSinReiniciar" classname="com.mauricio.cinecasa.Critica2Test" time="0.095"/>
+  <testcase name="elAvisoNoPrometeSinPermiso" classname="com.mauricio.cinecasa.Critica2Test" time="0.031"/>
+  <testcase name="siFallaUnAnoSusPeleasSeQuedan" classname="com.mauricio.cinecasa.Critica2Test" time="0.047"/>
+  <testcase name="sinAlarmasExactasElAvisoSePideAntes" classname="com.mauricio.cinecasa.Critica2Test" time="0.034"/>
+  <testcase name="laGuiaSoloRegresaALaMismaHoraSiFueHacePoco" classname="com.mauricio.cinecasa.Critica2Test" time="0.025"/>
+  <testcase name="elPerfilInfantilNoVeDescargasNiGrabacionesDeAdultos" classname="com.mauricio.cinecasa.Critica2Test" time="0.055"/>
+  <testcase name="loQueFaltaSiSeVuelveAProgramar" classname="com.mauricio.cinecasa.Critica2Test" time="0.045"/>
+  <testcase name="unCorteNoEsSinGuiaYSeVuelveAPedirALosTreintaSegundos" classname="com.mauricio.cinecasa.Critica2Test" time="0.032"/>
+  <testcase name="unApellidoComunNoLeGanaALaEmpresa" classname="com.mauricio.cinecasa.Critica2Test" time="0.025"/>
+  <testcase name="siLaHoraYaPasoAvisaUnaSolaVez" classname="com.mauricio.cinecasa.Critica2Test" time="0.03"/>
+  <testcase name="elPerfilInfantilNoTienePeleas" classname="com.mauricio.cinecasa.Critica2Test" time="0.025"/>
+  <testcase name="cadaFuncionSaleUnaSolaVez" classname="com.mauricio.cinecasa.Critica2Test" time="0.084"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

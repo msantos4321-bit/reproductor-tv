@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.mauricio.cinecasa.PeleasShotsTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-31T17:57:41" hostname="runnervmtxfie" time="23.613">
+  <properties/>
+  <testcase name="p2PeleasTeleCompleta" classname="com.mauricio.cinecasa.PeleasShotsTest" time="6.426"/>
+  <testcase name="p7BoxCelular" classname="com.mauricio.cinecasa.PeleasShotsTest" time="1.898"/>
+  <testcase name="q1GuiaTele" classname="com.mauricio.cinecasa.PeleasShotsTest" time="1.937"/>
+  <testcase name="p1PeleasTele" classname="com.mauricio.cinecasa.PeleasShotsTest" time="1.891"/>
+  <testcase name="p6Resultados" classname="com.mauricio.cinecasa.PeleasShotsTest" time="1.985"/>
+  <testcase name="p4PeleasClaro" classname="com.mauricio.cinecasa.PeleasShotsTest" time="1.903"/>
+  <testcase name="p5Cartelera" classname="com.mauricio.cinecasa.PeleasShotsTest" time="2.055"/>
+  <testcase name="q3GuiaClaro" classname="com.mauricio.cinecasa.PeleasShotsTest" time="1.833"/>
+  <testcase name="q2GuiaCelular" classname="com.mauricio.cinecasa.PeleasShotsTest" time="1.801"/>
+  <testcase name="p3PeleasCelular" classname="com.mauricio.cinecasa.PeleasShotsTest" time="1.883"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

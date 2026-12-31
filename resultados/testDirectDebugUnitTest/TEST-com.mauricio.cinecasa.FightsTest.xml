@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.mauricio.cinecasa.FightsTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-31T17:57:36" hostname="runnervmtxfie" time="0.642">
+  <properties/>
+  <testcase name="elBoxConRecordsSaleIgualQueEnElOriginal" classname="com.mauricio.cinecasa.FightsTest" time="0.042"/>
+  <testcase name="laCarteleraTerminadaSaleIgualQueEnElOriginal" classname="com.mauricio.cinecasa.FightsTest" time="0.044"/>
+  <testcase name="elTableroSaleIgualQueEnElOriginal" classname="com.mauricio.cinecasa.FightsTest" time="0.057"/>
+  <testcase name="pideAWikipediaDeDosEnDosYLoRecuerda" classname="com.mauricio.cinecasa.FightsTest" time="0.2"/>
+  <testcase name="lasPeleasGuardadasSonDeCadaPerfil" classname="com.mauricio.cinecasa.FightsTest" time="0.04"/>
+  <testcase name="laCarteleraProximaSaleIgualQueEnElOriginal" classname="com.mauricio.cinecasa.FightsTest" time="0.056"/>
+  <testcase name="lasFilasSeAcomodanYNoHayCarterasVacias" classname="com.mauricio.cinecasa.FightsTest" time="0.073"/>
+  <testcase name="elAvisoEsMediaHoraAntesOALasCinco" classname="com.mauricio.cinecasa.FightsTest" time="0.04"/>
+  <testcase name="recordsPesosYNombres" classname="com.mauricio.cinecasa.FightsTest" time="0.04"/>
+  <testcase name="sinHoraNoDesapareceElMismoDia" classname="com.mauricio.cinecasa.FightsTest" time="0.046"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

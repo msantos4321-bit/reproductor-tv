@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.mauricio.cinecasa.ShotsTest" tests="22" skipped="0" failures="0" errors="0" timestamp="2026-12-31T17:58:33" hostname="runnervmtxfie" time="49.7">
+  <properties/>
+  <testcase name="pantallaDeportesCelular" classname="com.mauricio.cinecasa.ShotsTest" time="2.261"/>
+  <testcase name="fichaCargaDatos" classname="com.mauricio.cinecasa.ShotsTest" time="0.917"/>
+  <testcase name="g6Alineaciones" classname="com.mauricio.cinecasa.ShotsTest" time="3.569"/>
+  <testcase name="fichaEquipo" classname="com.mauricio.cinecasa.ShotsTest" time="2.291"/>
+  <testcase name="b1InicioClaro" classname="com.mauricio.cinecasa.ShotsTest" time="2.148"/>
+  <testcase name="g8Tabla" classname="com.mauricio.cinecasa.ShotsTest" time="2.206"/>
+  <testcase name="probabilidad" classname="com.mauricio.cinecasa.ShotsTest" time="2.074"/>
+  <testcase name="g4Apuestas" classname="com.mauricio.cinecasa.ShotsTest" time="3.078"/>
+  <testcase name="b1PerfilesTele" classname="com.mauricio.cinecasa.ShotsTest" time="2.114"/>
+  <testcase name="g3Jugadores" classname="com.mauricio.cinecasa.ShotsTest" time="2.268"/>
+  <testcase name="b1InicioCelular" classname="com.mauricio.cinecasa.ShotsTest" time="2.08"/>
+  <testcase name="tarjetas" classname="com.mauricio.cinecasa.ShotsTest" time="2.125"/>
+  <testcase name="b1PeliculasTele" classname="com.mauricio.cinecasa.ShotsTest" time="2.17"/>
+  <testcase name="g7Jugadas" classname="com.mauricio.cinecasa.ShotsTest" time="2.205"/>
+  <testcase name="g1Resumen" classname="com.mauricio.cinecasa.ShotsTest" time="2.216"/>
+  <testcase name="pantallaDeportesTele" classname="com.mauricio.cinecasa.ShotsTest" time="2.268"/>
+  <testcase name="b1PerfilesCelularAcostado" classname="com.mauricio.cinecasa.ShotsTest" time="2.081"/>
+  <testcase name="g5Previa" classname="com.mauricio.cinecasa.ShotsTest" time="3.039"/>
+  <testcase name="b1PerfilesCelular" classname="com.mauricio.cinecasa.ShotsTest" time="2.114"/>
+  <testcase name="g2Estadisticas" classname="com.mauricio.cinecasa.ShotsTest" time="2.206"/>
+  <testcase name="opcionesDelPartido" classname="com.mauricio.cinecasa.ShotsTest" time="2.161"/>
+  <testcase name="grabaciones" classname="com.mauricio.cinecasa.ShotsTest" time="2.108"/>
+  <system-out><![CDATA[tabla nfl desde la nube: 2
+partido g6_alineaciones_ligamx: stats=11 jugadores=0 jugadas=45 momios=true forma=2 h2h=5 alineaciones=2
+partido g4_apuestas_nba: stats=14 jugadores=2 jugadas=44 momios=true forma=0 h2h=1 alineaciones=0
+partido g3_jugadores_nba: stats=14 jugadores=2 jugadas=44 momios=true forma=0 h2h=1 alineaciones=0
+partido g7_jugadas_ligamx: stats=11 jugadores=0 jugadas=45 momios=true forma=2 h2h=5 alineaciones=2
+partido g1_resumen_nba: stats=14 jugadores=2 jugadas=44 momios=true forma=0 h2h=1 alineaciones=0
+partido g5_previa_nfl: stats=11 jugadores=2 jugadas=44 momios=true forma=0 h2h=0 alineaciones=0
+partido g2_estadisticas_nba: stats=14 jugadores=2 jugadas=44 momios=true forma=0 h2h=1 alineaciones=0
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

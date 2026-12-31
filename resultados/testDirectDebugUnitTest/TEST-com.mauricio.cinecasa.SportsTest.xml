@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.mauricio.cinecasa.SportsTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-31T17:59:22" hostname="runnervmtxfie" time="0.703">
+  <properties/>
+  <testcase name="sinMarcadoresOcultaYSePuedeMostrar" classname="com.mauricio.cinecasa.SportsTest" time="0.023"/>
+  <testcase name="quinielaCuentaAciertos" classname="com.mauricio.cinecasa.SportsTest" time="0.031"/>
+  <testcase name="estimaEspacio" classname="com.mauricio.cinecasa.SportsTest" time="0.019"/>
+  <testcase name="leeLosMarcadores" classname="com.mauricio.cinecasa.SportsTest" time="0.019"/>
+  <testcase name="detectaCategoriasDeDeportes" classname="com.mauricio.cinecasa.SportsTest" time="0.019"/>
+  <testcase name="encuentraElCanalDelPartido" classname="com.mauricio.cinecasa.SportsTest" time="0.035"/>
+  <testcase name="fichaDeEquipo" classname="com.mauricio.cinecasa.SportsTest" time="0.026"/>
+  <testcase name="grabacionSeVeMientrasCrece" classname="com.mauricio.cinecasa.SportsTest" time="0.529"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

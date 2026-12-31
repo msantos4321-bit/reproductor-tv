@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.mauricio.cinecasa.Critica2PantallasTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-31T17:57:32" hostname="runnervmtxfie" time="3.111">
+  <properties/>
+  <testcase name="elAvisoEsperaAQueLaAppEsteALaVista" classname="com.mauricio.cinecasa.Critica2PantallasTest" time="0.555"/>
+  <testcase name="alSeguirEscribiendoEnBuscarElFocoNoBrinca" classname="com.mauricio.cinecasa.Critica2PantallasTest" time="1.05"/>
+  <testcase name="horasDespuesLaGuiaAbreEnAhora" classname="com.mauricio.cinecasa.Critica2PantallasTest" time="0.349"/>
+  <testcase name="peleaGuardadaSinInternet" classname="com.mauricio.cinecasa.Critica2PantallasTest" time="0.196"/>
+  <testcase name="elInfantilNoVeNiUnCuadroDelAdulto" classname="com.mauricio.cinecasa.Critica2PantallasTest" time="0.516"/>
+  <testcase name="alVolverDeInmediatoLaGuiaSigueDondeEstaba" classname="com.mauricio.cinecasa.Critica2PantallasTest" time="0.283"/>
+  <testcase name="enMiEspacioLasSeriesSeVenSinBajar" classname="com.mauricio.cinecasa.Critica2PantallasTest" time="0.161"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

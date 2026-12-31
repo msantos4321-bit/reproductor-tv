@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.mauricio.cinecasa.SyncTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-31T17:59:23" hostname="runnervmtxfie" time="0.956">
+  <properties/>
+  <testcase name="avanceNuevoSiSube" classname="com.mauricio.cinecasa.SyncTest" time="0.039"/>
+  <testcase name="alActualizarSeBajaLoQueLaVersionViejaIgnoro" classname="com.mauricio.cinecasa.SyncTest" time="0.033"/>
+  <testcase name="avanceViejoNoPisaUnoNuevo" classname="com.mauricio.cinecasa.SyncTest" time="0.032"/>
+  <testcase name="borradoViejoNoQuitaUnAvanceNuevo" classname="com.mauricio.cinecasa.SyncTest" time="0.03"/>
+  <testcase name="siVenceElLimiteSeVuelveAPedir" classname="com.mauricio.cinecasa.SyncTest" time="0.732"/>
+  <testcase name="borradoNuevoSiQuitaElViejo" classname="com.mauricio.cinecasa.SyncTest" time="0.03"/>
+  <testcase name="cambiarDePerfilAMediaBajadaNoPierdeNada" classname="com.mauricio.cinecasa.SyncTest" time="0.03"/>
+  <testcase name="aparatoQueVuelveAUnirseNoSeSacaSolo" classname="com.mauricio.cinecasa.SyncTest" time="0.03"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
