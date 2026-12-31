@@ -1,0 +1,40 @@
+12-31 18:17:27.923  5819  6067 D CCodecBufferChannel: [c2.goldfish.h264.decoder#787] MediaCodec discarded an unknown buffer
+12-31 18:17:27.923  5819  6067 D CCodecBufferChannel: [c2.goldfish.h264.decoder#787] MediaCodec discarded an unknown buffer
+12-31 18:17:27.923  5819  6067 D CCodecBufferChannel: [c2.goldfish.h264.decoder#787] MediaCodec discarded an unknown buffer
+12-31 18:17:27.923  5819  6067 D CCodecBufferChannel: [c2.goldfish.h264.decoder#787] MediaCodec discarded an unknown buffer
+12-31 18:17:27.923  5819  6084 D CCodecBufferChannel: [c2.android.aac.decoder#665] MediaCodec discarded an unknown buffer
+12-31 18:17:27.923  5819  6084 D CCodecBufferChannel: [c2.android.aac.decoder#665] MediaCodec discarded an unknown buffer
+12-31 18:17:27.923  5819  6084 D CCodecBufferChannel: [c2.android.aac.decoder#665] MediaCodec discarded an unknown buffer
+12-31 18:17:27.923  5819  6084 D CCodecBufferChannel: [c2.android.aac.decoder#665] MediaCodec discarded an unknown buffer
+12-31 18:17:27.931  5819  6067 D MediaCodec: flushMediametrics
+12-31 18:17:27.932  5819  6067 D MediaCodec: flushMediametrics
+12-31 18:17:27.932  5819  6067 W MediaCodec: no metrics handle found
+12-31 18:17:27.932  5819  6084 D MediaCodec: flushMediametrics
+12-31 18:17:27.933  5819  6084 D MediaCodec: flushMediametrics
+12-31 18:17:27.933  5819  6084 W MediaCodec: no metrics handle found
+12-31 18:19:09.418  5819  5819 I ExoPlayerImpl: Init eab7f82 [AndroidXMedia3/1.5.1] [emu64xa, sdk_gphone64_x86_64, Google, 34]
+12-31 18:19:09.430   520  1927 I MediaFocusControl: requestAudioFocus() from uid/pid 10192/5819 AA=USAGE_MEDIA/CONTENT_TYPE_MOVIE clientId=android.media.AudioManager@3286d80androidx.media3.exoplayer.AudioFocusManager$AudioFocusListener@a93cfb9 callingPack=com.mauricio.cinecasa req=1 flags=0x0 sdk=35
+12-31 18:19:09.702  5819  6547 I DMCodecAdapterFactory: Creating an asynchronous MediaCodec adapter for track type video
+12-31 18:19:09.706  5819  6551 D CCodec  : allocate(c2.goldfish.h264.decoder)
+12-31 18:19:09.708  5819  6551 I CCodec  : Created component [c2.goldfish.h264.decoder]
+12-31 18:19:09.712  5819  6550 I MediaCodec: MediaCodec will operate in async mode
+12-31 18:19:09.713  5819  6550 D MediaCodec: flushMediametrics
+12-31 18:19:09.713  5819  6550 I MediaCodec: [c2.goldfish.h264.decoder] setting surface generation to 5958660
+12-31 18:19:09.713  5819  6551 D CCodec  : [c2.goldfish.h264.decoder] buffers are bound to CCodec for this session
+12-31 18:19:09.717  5819  6547 D MediaCodec: keep callback message for reclaim
+12-31 18:19:09.718  5819  6551 D CCodecBufferChannel: [c2.goldfish.h264.decoder#696] Created input block pool with allocatorID 16 => poolID 19 - OK (0)
+12-31 18:19:09.719  5819  6551 D CCodecBufferChannel: [c2.goldfish.h264.decoder#696] Query output surface allocator returned 0 params => BAD_INDEX (6)
+12-31 18:19:09.719  5819  6551 I CCodecBufferChannel: [c2.goldfish.h264.decoder#696] Created output block pool with allocatorID 18 => poolID 18 - OK
+12-31 18:19:09.719  5819  6551 D CCodecBufferChannel: [c2.goldfish.h264.decoder#696] Configured output block pool ids 18 => OK
+12-31 18:19:09.733  5819  6547 I DMCodecAdapterFactory: Creating an asynchronous MediaCodec adapter for track type audio
+12-31 18:19:09.746  5819  6556 D CCodec  : allocate(c2.android.aac.decoder)
+12-31 18:19:09.748  5819  6556 I CCodec  : Created component [c2.android.aac.decoder]
+12-31 18:19:09.815  5819  6074 D CCodecBufferChannel: [c2.goldfish.h264.decoder#696] Ignoring stale input buffer done callback: last flush index = 0, frameIndex = 0
+12-31 18:19:09.822  5819  6556 I MediaCodec: MediaCodec will operate in async mode
+12-31 18:19:09.822  5819  6556 D MediaCodec: flushMediametrics
+12-31 18:19:09.822  5819  6556 D CCodec  : [c2.android.aac.decoder] buffers are bound to CCodec for this session
+12-31 18:19:09.826  5819  6547 D MediaCodec: keep callback message for reclaim
+12-31 18:19:09.827  5819  6556 D CCodecBufferChannel: [c2.android.aac.decoder#899] Created input block pool with allocatorID 16 => poolID 20 - OK (0)
+12-31 18:19:09.829  5819  6556 I CCodecBufferChannel: [c2.android.aac.decoder#899] Created output block pool with allocatorID 16 => poolID 28 - OK
+12-31 18:19:09.829  5819  6556 D CCodecBufferChannel: [c2.android.aac.decoder#899] Configured output block pool ids 28 => OK
+12-31 18:19:10.270  5819  6556 D CCodecBuffers: [c2.android.aac.decoder#899:Output[N]] popFromStashAndRegister: at 1000020015600us, output format changed to AMessage(what = 0x00000000) = {
