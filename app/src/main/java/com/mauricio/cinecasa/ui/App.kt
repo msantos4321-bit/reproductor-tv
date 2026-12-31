@@ -257,7 +257,7 @@ private fun Shell() {
                     Wrap(gap = 12.dp) {
                         ActionButton("Reintentar", { Repo.start(force = true) }, primary = true)
                         ActionButton("Revisar mi servicio", { checkDlg = true })
-                        if (com.mauricio.cinecasa.data.Downloads.list.value.any { it.finished })
+                        if (com.mauricio.cinecasa.data.Downloads.forProfile(com.mauricio.cinecasa.data.Downloads.list.value, Profiles.current.value?.kids == true, Repo.catalog.value).any { it.finished })
                             ActionButton("Ver mis descargas", { stack.clear(); stack.add(Route.Downloads); Repo.markOffline() })
                         // La liga la pone el vendedor: el cliente no la cambia aquí
                         if (admin && !Prefs.vendorServer) ActionButton("Cambiar servidor", { serverDlg = true })

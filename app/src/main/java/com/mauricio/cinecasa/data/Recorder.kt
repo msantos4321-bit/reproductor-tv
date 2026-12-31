@@ -65,6 +65,7 @@ object Recorder {
         val image: String = "",
         val pos: Long = 0,
         val dur: Long = 0,
+        val kids: Boolean = false, // la pidió un perfil infantil
     ) {
         val scheduled get() = status == SCHEDULED
         val recording get() = status == RECORDING
@@ -73,6 +74,13 @@ object Recorder {
         val evKeys: List<String> get() = evKey.split(',').filter { it.isNotBlank() }
         fun covers(key: String) = key in evKeys
         val playable get() = (status == DONE || status == RECORDING || (status == FAILED && bytes > 2_000_000)) && path.isNotBlank()
+    }
+
+    /** Igual que las descargas: el perfil infantil solo ve las suyas y las de sus canales. */
+    fun forProfile(l: List<Rec>, kids: Boolean, c: Catalog?): List<Rec> {
+        if (!kids) return l
+        val own = c?.takeIf { it.view.kids }
+        return l.filter { r -> r.kids || own != null && own.visChannels.any { it.id == r.chId } }
     }
 
     const val SCHEDULED = "scheduled"
@@ -136,7 +144,7 @@ object Recorder {
         var id = (System.currentTimeMillis() / 1000 % Int.MAX_VALUE).toInt()
         while (get(id) != null) id++
         val safe = title.replace(Regex("[^A-Za-z0-9áéíóúñÁÉÍÓÚÑ ._-]"), "").trim().take(40).ifBlank { "grabacion" }
-        val r = Rec(id, ch.id, ch.name, title, start, end, path = File(dir(), "${id}_${safe.replace(' ', '_')}.ts").path, evKey = evKey, image = image.ifBlank { ch.icon })
+        val r = Rec(id, ch.id, ch.name, title, start, end, path = File(dir(), "${id}_${safe.replace(' ', '_')}.ts").path, evKey = evKey, image = image.ifBlank { ch.icon }, kids = Profiles.current.value?.kids == true)
         _list.value = _list.value + r
         persist()
         if (start <= System.currentTimeMillis() + 20_000) startNow(r) else setAlarm(r)
@@ -284,7 +292,7 @@ object Recorder {
         .put("st", status).put("p", path).put("b", bytes).put("err", err).put("ev", evKey).put("img", image).put("pos", pos).put("dur", dur)
     private fun JSONObject.toRec() = Rec(
         optInt("id"), optInt("ch"), optString("cn"), optString("t"), optLong("s"), optLong("e"), optString("st", SCHEDULED),
-        optString("p"), optLong("b"), optString("err"), optString("ev"), optString("img"), optLong("pos"), optLong("dur"),
+        optString("p"), optLong("b"), optString("err"), optString("ev"), optString("img"), optLong("pos"), optLong("dur"), optBoolean("kids"),
     )
 }
 

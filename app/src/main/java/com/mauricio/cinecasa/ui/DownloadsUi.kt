@@ -82,10 +82,15 @@ fun EpisodeDownloadPill(item: PlayItem?) {
 @Composable
 fun DownloadsScreen() {
     val nav = LocalNav.current
-    val list by Downloads.list.collectAsState()
+    val all by Downloads.list.collectAsState()
+    val me by com.mauricio.cinecasa.data.Profiles.current.collectAsState()
+    val cat by com.mauricio.cinecasa.data.Repo.catalog.collectAsState()
+    val kids = me?.kids == true
+    val list = remember(all, kids, cat) { Downloads.forProfile(all, kids, cat) }
     val prog by Library.progress.collectAsState()
     LaunchedEffect(Unit) { while (true) { Downloads.refresh(); delay(2000) } }
-    val recs by com.mauricio.cinecasa.data.Recorder.list.collectAsState()
+    val allRecs by com.mauricio.cinecasa.data.Recorder.list.collectAsState()
+    val recs = remember(allRecs, kids, cat) { com.mauricio.cinecasa.data.Recorder.forProfile(allRecs, kids, cat) }
     val hasRecs = recs.any { it.status != com.mauricio.cinecasa.data.Recorder.CANCELED }
     val mem = remember { nav.memory("downloads") }
     val firstFr = remember { FocusRequester() }

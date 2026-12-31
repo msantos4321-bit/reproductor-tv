@@ -34,6 +34,7 @@ object Downloads {
         val done: Long = 0,
         val total: Long = 0,
         val added: Long = System.currentTimeMillis(),
+        val kids: Boolean = false, // la bajó un perfil infantil
     ) {
         val finished get() = status == DownloadManager.STATUS_SUCCESSFUL
         val failed get() = status == DownloadManager.STATUS_FAILED
@@ -59,6 +60,17 @@ object Downloads {
 
     fun freeBytes(): Long = try { StatFs(dir().path).availableBytes } catch (_: Exception) { 0L }
 
+    private fun kidsNow() = Profiles.current.value?.kids == true
+
+    /** Las descargas son del aparato: el perfil infantil solo ve las suyas y las que están en su propio catálogo. */
+    fun forProfile(l: List<Dl>, kids: Boolean, c: Catalog?): List<Dl> {
+        if (!kids) return l
+        val own = c?.takeIf { it.view.kids }
+        return l.filter { d ->
+            d.kids || own != null && if (d.kind == "episode") own.visShows.any { it.id == d.seriesId } else own.visMovies.any { it.id == d.id }
+        }
+    }
+
     fun get(key: String) = _list.value.firstOrNull { it.key == key }
     fun isDownloaded(key: String) = get(key)?.finished == true
 
@@ -80,7 +92,7 @@ object Downloads {
                 .setAllowedOverRoaming(false)
                 .setDestinationInExternalFilesDir(appCtx, Environment.DIRECTORY_MOVIES, "cinecasa/" + f.name)
             val id = dm().enqueue(req)
-            val d = Dl(item.key, item.kind, item.id, item.seriesId, item.title, item.subtitle, item.image, item.season, item.ep, id, f.path)
+            val d = Dl(item.key, item.kind, item.id, item.seriesId, item.title, item.subtitle, item.image, item.season, item.ep, id, f.path, kids = kidsNow())
             _list.value = _list.value.filterNot { it.key == item.key } + d
             persist()
             true
@@ -137,8 +149,8 @@ object Downloads {
 
     private fun Dl.toJson() = JSONObject().put("key", key).put("kind", kind).put("id", id).put("sid", seriesId).put("t", title)
         .put("st", subtitle).put("img", image).put("s", season).put("e", ep).put("dm", dmId).put("path", path)
-        .put("status", status).put("done", done).put("total", total).put("added", added)
+        .put("status", status).put("done", done).put("total", total).put("added", added).put("kids", kids)
 
     private fun JSONObject.toDl() = Dl(optString("key"), optString("kind"), optInt("id"), optInt("sid"), optString("t"), optString("st"),
-        optString("img"), optInt("s"), optInt("e"), optLong("dm"), optString("path"), optInt("status"), optLong("done"), optLong("total"), optLong("added"))
+        optString("img"), optInt("s"), optInt("e"), optLong("dm"), optString("path"), optInt("status"), optLong("done"), optLong("total"), optLong("added"), optBoolean("kids"))
 }

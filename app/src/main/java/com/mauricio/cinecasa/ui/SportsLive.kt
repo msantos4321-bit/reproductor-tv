@@ -185,7 +185,11 @@ fun BoxScope.MiniScore() {
 @Composable
 fun RecordingsSection(compact: Boolean, mem: FocusMemory? = null, firstFr: FocusRequester? = null) {
     val nav = LocalNav.current
-    val recs by Recorder.list.collectAsState()
+    val allRecs by Recorder.list.collectAsState()
+    val me by com.mauricio.cinecasa.data.Profiles.current.collectAsState()
+    val cat by com.mauricio.cinecasa.data.Repo.catalog.collectAsState()
+    val kids = me?.kids == true
+    val recs = remember(allRecs, kids, cat) { Recorder.forProfile(allRecs, kids, cat) }
     val visible = recs.filter { it.status != Recorder.CANCELED }.sortedWith(compareByDescending<Recorder.Rec> { it.recording }.thenByDescending { it.scheduled }.thenByDescending { it.start })
     if (visible.isEmpty()) return
     var confirm by remember { mutableStateOf<Recorder.Rec?>(null) }

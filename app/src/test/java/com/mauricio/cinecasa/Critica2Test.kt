@@ -235,4 +235,24 @@ class Critica2Test {
         assertTrue(menuFor(false).any { it.route == Route.Fights })
         assertEquals(menuFor(false).map { it.label } - "Peleas", menuFor(true).map { it.label })
     }
+
+    @Test fun elPerfilInfantilNoVeDescargasNiGrabacionesDeAdultos() {
+        fun dl(id: Int, kids: Boolean = false) = com.mauricio.cinecasa.data.Downloads.Dl("movie:$id", "movie", id, 0, "T$id", "", "", 0, 0, id.toLong(), "/x/$id", kids = kids)
+        fun v(id: Int, cat: String) = Vod(id, "T$id", "", 5f, 1, cat, "mp4", "", 2020)
+        val cats = listOf(Category("a", "ACCIÓN"), Category("k", "INFANTIL"))
+        val infantil = Catalog(movies = listOf(v(1, "a"), v(2, "k"), v(3, "a")), vodCats = cats, view = CatalogView(kids = true, adult = false))
+        val adulto = infantil.copy(view = CatalogView(kids = false, adult = false))
+        val l = listOf(dl(1), dl(2), dl(3, kids = true))
+        val d = com.mauricio.cinecasa.data.Downloads
+        assertEquals(l, d.forProfile(l, false, adulto))
+        assertEquals(listOf(2, 3), d.forProfile(l, true, infantil).map { it.id })
+        // Mientras el catálogo sigue siendo el del adulto, o sin internet, solo las que bajó un perfil infantil
+        assertEquals(listOf(3), d.forProfile(l, true, adulto).map { it.id })
+        assertEquals(listOf(3), d.forProfile(l, true, null).map { it.id })
+
+        fun rec(id: Int, ch: Int, kids: Boolean = false) = com.mauricio.cinecasa.data.Recorder.Rec(id, ch, "C$ch", "G$id", 0, 1, kids = kids)
+        val r = listOf(rec(1, 10), rec(2, 11, kids = true))
+        assertEquals(2, com.mauricio.cinecasa.data.Recorder.forProfile(r, false, adulto).size)
+        assertEquals(listOf(2), com.mauricio.cinecasa.data.Recorder.forProfile(r, true, infantil).map { it.id })
+    }
 }
