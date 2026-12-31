@@ -42,7 +42,7 @@ hay 2-nueva "activaci\|código" && mal "pide activación otra vez" || bien "no v
 cayo nueva
 for f in cinecasa cloud profiles library_p1; do adb shell cat /data/data/$PKG/shared_prefs/$f.xml > $OUT/despues-$f.xml; done
 grep -q "CC-TEST-0001" $OUT/despues-cloud.xml && bien "conserva la licencia" || mal "perdió la licencia"
-grep -q "&quot;id&quot;:503" $OUT/despues-library_p1.xml && grep -q "101" $OUT/despues-library_p1.xml && bien "conserva lista, avance y canales favoritos" || mal "perdió la lista"
+grep -q 'id&quot;: *503' $OUT/despues-library_p1.xml && grep -q "101" $OUT/despues-library_p1.xml && bien "conserva lista, avance y canales favoritos" || mal "perdió la lista"
 if [ $TV = 0 ]; then
   for s in "Mi espacio" "Deportes" "En vivo" "Más"; do toca "$s"; sleep 3; shot "3-$(echo $s | tr ' ' '_')"; done
   toca "Peleas: UFC y box"; sleep 12; shot 3-Peleas; ui peleas; hay peleas "UFC" && bien "Peleas abre" || mal "Peleas no abre"
