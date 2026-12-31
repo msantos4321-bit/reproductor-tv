@@ -1,0 +1,40 @@
+12-31 18:15:35.761   464  3483 D MediaPlayerService: OMX service is not available
+12-31 18:15:36.426   464  4842 D CCodec  : allocate(c2.android.vorbis.decoder)
+12-31 18:15:36.455   464  4842 I CCodec  : Created component [c2.android.vorbis.decoder]
+12-31 18:15:36.474   464  4842 D MediaCodec: flushMediametrics
+12-31 18:15:36.475   464  4842 D CCodec  : [c2.android.vorbis.decoder] buffers are bound to CCodec for this session
+12-31 18:15:36.480   464  4842 I MediaCodec: MediaCodec will operate in async mode
+12-31 18:15:36.480   464  4841 D MediaCodec: keep callback message for reclaim
+12-31 18:15:36.482   464  4842 D CCodecBufferChannel: [c2.android.vorbis.decoder#383] Created input block pool with allocatorID 16 => poolID 17 - OK (0)
+12-31 18:15:36.486   464  4842 I CCodecBufferChannel: [c2.android.vorbis.decoder#383] Created output block pool with allocatorID 16 => poolID 26 - OK
+12-31 18:15:36.486   464  4842 D CCodecBufferChannel: [c2.android.vorbis.decoder#383] Configured output block pool ids 26 => OK
+12-31 18:15:36.503   464  4841 D MediaCodec: flushMediametrics
+12-31 18:15:40.019  1036  4690 E HardwareInfoFeatureProviderImpl: 	at com.android.settings.core.PreferenceControllerListHelper.getPreferenceControllersFromXml(PreferenceControllerListHelper.java:83)
+12-31 18:15:40.756  1036  1051 E HardwareInfoFeatureProviderImpl: 	at com.android.settings.core.PreferenceControllerListHelper.getPreferenceControllersFromXml(PreferenceControllerListHelper.java:83)
+12-31 18:17:14.424  5814  5814 I ExoPlayerImpl: Init 695c291 [AndroidXMedia3/1.5.1] [emu64xa, sdk_gphone64_x86_64, Google, 34]
+12-31 18:17:23.715  5814  5814 I ExoPlayerImpl: Release 695c291 [AndroidXMedia3/1.5.1] [emu64xa, sdk_gphone64_x86_64, Google, 34] [media3.common, media3.exoplayer, media3.decoder]
+12-31 18:18:01.390  5814  5814 I ExoPlayerImpl: Init dc7c1e1 [AndroidXMedia3/1.5.1] [emu64xa, sdk_gphone64_x86_64, Google, 34]
+12-31 18:18:01.471   521  2256 I MediaFocusControl: requestAudioFocus() from uid/pid 10192/5814 AA=USAGE_MEDIA/CONTENT_TYPE_MOVIE clientId=android.media.AudioManager@423813dandroidx.media3.exoplayer.AudioFocusManager$AudioFocusListener@6accd32 callingPack=com.mauricio.cinecasa req=1 flags=0x0 sdk=35
+12-31 18:18:01.849  5814  6446 I DMCodecAdapterFactory: Creating an asynchronous MediaCodec adapter for track type video
+12-31 18:18:01.899  5814  6461 D CCodec  : allocate(c2.goldfish.h264.decoder)
+12-31 18:18:01.971  5814  6461 I CCodec  : Created component [c2.goldfish.h264.decoder]
+12-31 18:18:02.031  5814  6460 I MediaCodec: MediaCodec will operate in async mode
+12-31 18:18:02.031  5814  6460 D MediaCodec: flushMediametrics
+12-31 18:18:02.033  5814  6460 I MediaCodec: [c2.goldfish.h264.decoder] setting surface generation to 5953537
+12-31 18:18:02.049  5814  6461 D CCodec  : [c2.goldfish.h264.decoder] buffers are bound to CCodec for this session
+12-31 18:18:02.053  5814  6446 D MediaCodec: keep callback message for reclaim
+12-31 18:18:02.081  5814  6461 D CCodecBufferChannel: [c2.goldfish.h264.decoder#912] Created input block pool with allocatorID 16 => poolID 17 - OK (0)
+12-31 18:18:02.082  5814  6461 D CCodecBufferChannel: [c2.goldfish.h264.decoder#912] Query output surface allocator returned 0 params => BAD_INDEX (6)
+12-31 18:18:02.082  5814  6461 I CCodecBufferChannel: [c2.goldfish.h264.decoder#912] Created output block pool with allocatorID 18 => poolID 17 - OK
+12-31 18:18:02.082  5814  6461 D CCodecBufferChannel: [c2.goldfish.h264.decoder#912] Configured output block pool ids 17 => OK
+12-31 18:18:02.196  5814  6446 I DMCodecAdapterFactory: Creating an asynchronous MediaCodec adapter for track type audio
+12-31 18:18:02.197  5814  6469 D CCodec  : allocate(c2.android.aac.decoder)
+12-31 18:18:02.210  5814  6469 I CCodec  : Created component [c2.android.aac.decoder]
+12-31 18:18:02.235  5814  6469 I MediaCodec: MediaCodec will operate in async mode
+12-31 18:18:02.235  5814  6469 D MediaCodec: flushMediametrics
+12-31 18:18:02.235  5814  6469 D CCodec  : [c2.android.aac.decoder] buffers are bound to CCodec for this session
+12-31 18:18:02.242  5814  6446 D MediaCodec: keep callback message for reclaim
+12-31 18:18:02.249  5814  6469 D CCodecBufferChannel: [c2.android.aac.decoder#345] Created input block pool with allocatorID 16 => poolID 18 - OK (0)
+12-31 18:18:02.249  5814  6469 I CCodecBufferChannel: [c2.android.aac.decoder#345] Created output block pool with allocatorID 16 => poolID 27 - OK
+12-31 18:18:02.250  5814  6469 D CCodecBufferChannel: [c2.android.aac.decoder#345] Configured output block pool ids 27 => OK
+12-31 18:18:02.602  5814  6469 D CCodecBuffers: [c2.android.aac.decoder#345:Output[N]] popFromStashAndRegister: at 1000020015600us, output format changed to AMessage(what = 0x00000000) = {

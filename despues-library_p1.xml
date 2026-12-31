@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+<string name="progress">{&quot;movie:503&quot;: {&quot;kind&quot;: &quot;movie&quot;, &quot;id&quot;: 503, &quot;sid&quot;: 0, &quot;t&quot;: &quot;Mar de fondo&quot;, &quot;st&quot;: &quot;&quot;, &quot;img&quot;: &quot;http://127.0.0.1:8099/poster/P3.png&quot;, &quot;pos&quot;: 20000, &quot;dur&quot;: 120000, &quot;up&quot;: 1798740930533, &quot;s&quot;: 0, &quot;e&quot;: 0}}</string>
+<string name="mylist">[{&quot;kind&quot;: &quot;movie&quot;, &quot;id&quot;: 503, &quot;title&quot;: &quot;Mar de fondo&quot;, &quot;image&quot;: &quot;http://127.0.0.1:8099/poster/P3.png&quot;, &quot;added&quot;: 1798740930533}, {&quot;kind&quot;: &quot;series&quot;, &quot;id&quot;: 701, &quot;title&quot;: &quot;Serie&quot;, &quot;image&quot;: &quot;http://127.0.0.1:8099/poster/S1.png&quot;, &quot;added&quot;: 1798740930533}]</string>
+<string name="favch">[101]</string>
+<string name="recentch">[101]</string>
+</map>
