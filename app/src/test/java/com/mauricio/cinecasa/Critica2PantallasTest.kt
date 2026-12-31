@@ -147,7 +147,7 @@ class Critica2PantallasTest {
         aparece("Película 30")
         rule.runOnUiThread { Profiles.select(Profile("n", "Leo", kids = true, created = 2)) }
         aparece("Cuento 29")
-        assertFalse(hay("Película"))
+        assertFalse(hay("Película ")) // con espacio: «Películas agregadas…» es el título de la fila
         assertTrue(vistos.isNotEmpty())
         assertTrue("$vistos", vistos.none { it.startsWith("Película") })
         rule.runOnUiThread { Profiles.select(Profile("a", "Ana", created = 1)) }

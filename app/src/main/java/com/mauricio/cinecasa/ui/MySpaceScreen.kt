@@ -442,18 +442,18 @@ private fun SpaceToday(
     }
 
     Box(Modifier.padding(horizontal = side).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(C.Panel)) {
-        if (!compact) Box(Modifier.align(Alignment.CenterEnd).fillMaxWidth(0.55f).height(140.dp)) {
+        if (!compact) Box(Modifier.align(Alignment.CenterEnd).fillMaxWidth(0.55f).height(146.dp)) {
             Img(image, Modifier.fillMaxSize())
             Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to C.Panel, 0.6f to Color.Transparent)))
         }
-        Column(if (compact) Modifier.fillMaxWidth() else Modifier.fillMaxWidth(0.62f).height(140.dp)) {
+        Column(if (compact) Modifier.fillMaxWidth() else Modifier.fillMaxWidth(0.62f).height(146.dp)) {
             if (compact) Box(Modifier.fillMaxWidth().height(150.dp)) { Img(image, Modifier.fillMaxSize()) }
             Column(if (compact) Modifier.padding(16.dp) else Modifier.padding(horizontal = 16.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(if (compact) 7.dp else 3.dp)) {
                 Text("PARA SEGUIR HOY", color = C.Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Text(title, color = C.Hi, fontSize = if (compact) 22.sp else 20.sp, fontWeight = FontWeight.Bold, maxLines = if (compact) 2 else 1, overflow = TextOverflow.Ellipsis)
                 Text(sub, color = C.Mid, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (watching != null && watching.pos > 0) ProgressBar(watching.fraction, Modifier.fillMaxWidth(0.6f), 4.dp)
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(if (compact) 2.dp else 5.dp))
                 Wrap(gap = 10.dp) {
                     ActionButton(if (watching != null) "Continuar" else "Ver", { play() }, playModifier, icon = Icons.Filled.PlayArrow, primary = true)
                     ActionButton(if (compact) "Detalles" else "Información", { info() }, icon = Icons.Filled.Info)

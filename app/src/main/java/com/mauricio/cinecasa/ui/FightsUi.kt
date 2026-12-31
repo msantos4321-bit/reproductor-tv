@@ -200,7 +200,7 @@ private fun tileDate(e: FightEvent) = if (e.timed && !e.done) fightDate(e) else 
 fun FightTile(e: FightEvent, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val m = e.main ?: return
     val compact = LocalCompact.current
-    FocusCard(modifier.width(if (compact) 260.dp else 280.dp).height(if (compact) 172.dp else 164.dp), pad = 12.dp, onClick = onClick) {
+    FocusCard(modifier.width(if (compact) 260.dp else 280.dp).height(if (compact) 168.dp else 152.dp), pad = if (compact) 12.dp else 10.dp, onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(e.orgName, color = C.Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Text("  ·  ${tileDate(e)}", color = C.Hi, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
@@ -224,7 +224,7 @@ fun FightTile(e: FightEvent, modifier: Modifier = Modifier, onClick: () -> Unit)
             Text(how.joinToString(" · "), color = C.Low, fontSize = 12.sp, maxLines = 1)
         } else {
             val place = e.city.ifBlank { e.venue }.ifBlank { pesoUi(m.weight) }
-            Text(listOf(if (e.live) "" else fightCountdown(e), if (e.timed) "" else "Hora por confirmar", place).filter { it.isNotBlank() }.joinToString(" · "), color = C.Mid, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(listOf(if (e.live) "" else fightCountdown(e), if (e.timed) "" else "Sin hora aún", place).filter { it.isNotBlank() }.joinToString(" · "), color = C.Mid, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
