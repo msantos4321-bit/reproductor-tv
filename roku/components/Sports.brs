@@ -50,7 +50,7 @@ sub spInit()
     m.trAsked = {}
     m.trQueue = []
     m.tr = invalid
-    m.spFilters.observeField("itemSelected", "spOnFilter")
+    m.spFilters.observeField("chosen", "spOnFilter")
     m.spRows.observeField("rowItemFocused", "spOnRowFocus")
     m.spRows.observeField("rowItemSelected", "spOnRowSelect")
     m.ipTabs.observeField("itemFocused", "ipOnTab")
@@ -194,6 +194,7 @@ sub spOnBoard(data as dynamic)
         k = m.ipCur.kind
         if k = "ev" or k = "quin" then ipRender(true)
     end if
+    if m.section = "espacio" and m.mode = "home" and m.pgSpace.visible then spaceBoard()
 end sub
 
 function spHas(e as object, key as string) as boolean
@@ -347,6 +348,8 @@ sub spOnChanOut()
     if o.op = "rows" then
         m.chanRows = o
         if m.pgSports.visible then spRender(true)
+    else if (o.op = "chans" or o.op = "scan") and Left(o.key, 3) = "pl:" then
+        peleasChans(o.key, o.list)
     else if o.op = "chans" or o.op = "scan" then
         m.evChans[o.key] = { list: o.list, scanned: (o.op = "scan"), scanning: false }
         if m.pgInfo.visible and m.ipCur <> invalid and m.ipCur.kind = "ev" and m.ipCur.key = o.key then ipRender(true)
@@ -355,12 +358,7 @@ end sub
 
 ' ---------------- pantalla de Deportes ----------------
 sub spOpen(focus as boolean)
-    m.section = 7
-    m.pgHome.visible = false
-    m.pgBrowse.visible = false
-    m.pgSearch.visible = false
-    m.pgDetail.visible = false
-    m.pgInfo.visible = false
+    hidePages()
     m.pgSports.visible = true
     spEnsureChan()
     if m.sp.loaded then spChanCmd({ op: "rows", events: m.sp.events })
@@ -418,7 +416,7 @@ sub spRender(keep as boolean)
     if anyLive then fl.Push({ k: "live", t: "En vivo" })
     fl.Push({ k: "mine", t: "Mis equipos" })
     for each l in m.spLg
-        if present[l.k] = true then fl.Push({ k: l.k, t: l.short })
+        if present[l.k] = true and l.k <> "ufc" then fl.Push({ k: l.k, t: l.short })
     end for
     if ppv.Count() > 0 then fl.Push({ k: "ppv", t: "Pago por evento" })
     if cats.Count() > 0 then fl.Push({ k: "ch", t: "Canales" })
@@ -437,20 +435,16 @@ sub spRender(keep as boolean)
     if sig <> m.spFilterSig then
         m.spFilterSig = sig
         m.spFilterKeys = fl
-        c = CreateObject("roSGNode", "ContentNode")
+        names = []
         idx = 0
         for i = 0 to fl.Count() - 1
-            n = c.createChild("ContentNode")
-            if fl[i].k = m.spFilter then
-                n.title = "• " + fl[i].t
-                idx = i
-            else
-                n.title = "   " + fl[i].t
-            end if
+            if fl[i].k = m.spFilter then idx = i
+            names.Push(fl[i].t)
         end for
-        fi = m.spFilters.itemFocused
-        m.spFilters.content = c
-        if fi >= 0 and fi < fl.Count() and keep then m.spFilters.jumpToItem = fi else m.spFilters.jumpToItem = idx
+        fi = m.spFilters.index
+        m.spFilters.selected = idx
+        m.spFilters.items = names
+        if keep and m.spFilters.hasFocus() and fi >= 0 and fi < fl.Count() then m.spFilters.jump = fi
     end if
 
     ' --- filas ---
@@ -522,7 +516,7 @@ sub spRender(keep as boolean)
         msg = "Cargando marcadores…"
         if m.sp.error <> "" then msg = m.sp.error
     else if f = "mine" and m.teams.Count() = 0 then
-        msg = "Aún no sigues equipos. Elige «Elegir equipos» a la izquierda y aquí verás cuándo juegan, en qué canal, sus resultados, la tabla, los lesionados y las noticias."
+        msg = "Aún no sigues equipos. Elige «Elegir equipos» arriba y aquí verás cuándo juegan, en qué canal, sus resultados, la tabla, los lesionados y las noticias."
     else if rows.Count() = 0 then
         if f = "ch" or f = "ppv" then
             msg = "Buscando tus canales de deportes…"
@@ -816,7 +810,7 @@ end sub
 
 sub spHeroPlain(kicker as string, title as string, meta as string, hint as string)
     m.spKicker.text = UCase(kicker)
-    m.spKicker.color = "0x3D9BFFFF"
+    m.spKicker.color = "0x4C9BFFFF"
     m.spTitle.visible = true
     m.spTitle.text = title
     for each n in [m.spLgA, m.spNA, m.spSA, m.spLgH, m.spNH, m.spSH]
@@ -842,7 +836,7 @@ sub spHeroEvent(e as object)
         m.spKicker.color = "0xFF453AFF"
     else
         m.spKicker.text = UCase(k) + " · " + st
-        m.spKicker.color = "0x3D9BFFFF"
+        m.spKicker.color = "0x4C9BFFFF"
     end if
     spSetLogo(m.spLgA, e.a)
     spSetLogo(m.spLgH, e.h)
@@ -857,8 +851,8 @@ sub spHeroEvent(e as object)
     end if
     loserA = (e.h.win = true and not hide)
     loserH = (e.a.win = true and not hide)
-    if loserA then m.spSA.color = "0x8E97ADFF" else m.spSA.color = "0xFFFFFFFF"
-    if loserH then m.spSH.color = "0x8E97ADFF" else m.spSH.color = "0xFFFFFFFF"
+    if loserA then m.spSA.color = "0xAEAEB2FF" else m.spSA.color = "0xFFFFFFFF"
+    if loserH then m.spSH.color = "0xAEAEB2FF" else m.spSH.color = "0xFFFFFFFF"
     l1 = []
     if type(e.tv) = "roArray" and e.tv.Count() > 0 then
         tv = []
@@ -907,17 +901,20 @@ sub spOnRowSelect()
 end sub
 
 sub spPlayList(list as object, idx as integer)
-    arr = []
+    arr = CreateObject("roSGNode", "ContentNode")
     for each c in list
-        arr.Push({ title: spS(c.t), xid: spS(c.xid) })
+        n = arr.createChild("ContentNode")
+        n.title = spS(c.t)
+        n.addFields({ kind: "live", xid: spS(c.xid), num: "" })
     end for
-    if arr.Count() = 0 then return
-    m.live = { list: arr, idx: idx, fmt: 0, tries: 0 }
+    if arr.getChildCount() = 0 then return
+    m.live = { node: arr, idx: idx, fmt: 0, tries: 0 }
+    m.playFrom = focusedNode()
     playLiveNow()
 end sub
 
 sub spOnFilter()
-    i = m.spFilters.itemSelected
+    i = m.spFilters.chosen
     if i < 0 or i >= m.spFilterKeys.Count() then return
     k = m.spFilterKeys[i].k
     if k = "@quin" then
@@ -1029,7 +1026,7 @@ function spMsToSec(v as dynamic) as integer
     if t = "LongInteger" or t = "roLongInteger" then return Int(v / 1000&)
     if t = "Integer" or t = "roInt" then return Int(v / 1000)
     if t = "Double" or t = "roDouble" or t = "Float" or t = "roFloat" then return Int(v / 1000)
-    if t = "String" or t = "roString" then return Int(Val(Left(v, Len(v) - 3)))
+    if t = "String" or t = "roString" then return Left(v, Len(v) - 3).ToInt()
     return 0
 end function
 
@@ -1398,7 +1395,7 @@ sub ipHeadPlain(kicker as string, title as string, subTxt as string, logoTeam as
     m.ipMatch.visible = false
     m.ipPlain.visible = true
     m.ipKicker.text = UCase(kicker)
-    m.ipKicker.color = "0x3D9BFFFF"
+    m.ipKicker.color = "0x4C9BFFFF"
     m.ipTitle.text = title
     m.ipSub.text = subTxt
     if logoTeam <> invalid then
@@ -1426,7 +1423,7 @@ sub ipHeadMatch(e as object, hide as boolean)
         m.ipKicker.color = "0xFF453AFF"
     else
         m.ipKicker.text = UCase(k)
-        m.ipKicker.color = "0x3D9BFFFF"
+        m.ipKicker.color = "0x4C9BFFFF"
     end if
     spSetLogo(m.ipLgA, e.a)
     spSetLogo(m.ipLgH, e.h)
@@ -1440,15 +1437,15 @@ sub ipHeadMatch(e as object, hide as boolean)
         m.ipSA.text = ""
         m.ipSH.text = ""
         if hide then m.ipMid.text = "Marcador oculto" else m.ipMid.text = spWhen(e.t) + chr(10) + spCountdown(e.t)
-        m.ipMid.color = "0xB9C2D6FF"
+        m.ipMid.color = "0xAEAEB2FF"
     else
         m.ipSA.text = spS(e.a.sc)
         m.ipSH.text = spS(e.h.sc)
         m.ipMid.text = spStatus(e)
-        if e.st = "in" then m.ipMid.color = "0xFF453AFF" else m.ipMid.color = "0xB9C2D6FF"
+        if e.st = "in" then m.ipMid.color = "0xFF453AFF" else m.ipMid.color = "0xAEAEB2FF"
     end if
-    if e.h.win = true and not hide then m.ipSA.color = "0x8E97ADFF" else m.ipSA.color = "0xFFFFFFFF"
-    if e.a.win = true and not hide then m.ipSH.color = "0x8E97ADFF" else m.ipSH.color = "0xFFFFFFFF"
+    if e.h.win = true and not hide then m.ipSA.color = "0xAEAEB2FF" else m.ipSA.color = "0xFFFFFFFF"
+    if e.a.win = true and not hide then m.ipSH.color = "0xAEAEB2FF" else m.ipSH.color = "0xFFFFFFFF"
     parts = []
     if type(e.tv) = "roArray" and e.tv.Count() > 0 then
         tv = []

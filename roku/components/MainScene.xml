@@ -3,220 +3,195 @@
   <interface>
     <!-- Datos que manda el celular al instalar (código, proveedor, cuenta de la casa) -->
     <field id="launchArgs" type="assocarray" onChange="onLaunchArgs" />
+    <field id="exitApp" type="boolean" />
   </interface>
   <script type="text/brightscript" uri="MainScene.brs" />
+  <script type="text/brightscript" uri="ui/Tema.brs" />
+  <script type="text/brightscript" uri="ui/Cara.brs" />
+  <script type="text/brightscript" uri="sec/Red.brs" />
+  <script type="text/brightscript" uri="sec/Cuenta.brs" />
+  <script type="text/brightscript" uri="sec/Nav.brs" />
+  <script type="text/brightscript" uri="sec/Perfiles.brs" />
+  <script type="text/brightscript" uri="sec/Biblioteca.brs" />
+  <script type="text/brightscript" uri="sec/Inicio.brs" />
+  <script type="text/brightscript" uri="sec/Catalogo.brs" />
+  <script type="text/brightscript" uri="sec/Ficha.brs" />
+  <script type="text/brightscript" uri="sec/Buscar.brs" />
+  <script type="text/brightscript" uri="sec/EnVivo.brs" />
+  <script type="text/brightscript" uri="sec/Guia.brs" />
+  <script type="text/brightscript" uri="sec/MiEspacio.brs" />
+  <script type="text/brightscript" uri="sec/Peleas.brs" />
+  <script type="text/brightscript" uri="sec/Reproductor.brs" />
+  <script type="text/brightscript" uri="sec/Ajustes.brs" />
+  <script type="text/brightscript" uri="Generos.brs" />
   <script type="text/brightscript" uri="Sports.brs" />
   <script type="text/brightscript" uri="SportsLib.brs" />
   <children>
-    <Rectangle id="bg" width="1920" height="1080" color="0x0B0C12FF" />
-    <Rectangle id="glow" width="1920" height="300" color="0x14244AFF" opacity="0.55" />
+    <Rectangle id="bg" width="1920" height="1080" color="0x1C1C1EFF" />
 
     <!-- Encabezado (pantallas de entrada) -->
-    <Label id="brand" text="CineCasa" translation="[80,50]" font="font:LargeBoldSystemFont" color="0xFFFFFFFF" />
-    <Label id="sub" text="" translation="[80,118]" width="1600" font="font:SmallSystemFont" color="0x9AA3B8FF" />
+    <Label id="brand" text="CineCasa" translation="[96,54]" color="0xF5F5F7FF">
+      <Font role="font" uri="font:BoldSystemFontFile" size="52" />
+    </Label>
+    <Label id="sub" text="" translation="[96,122]" width="1100" color="0xAEAEB2FF">
+      <Font role="font" uri="font:SystemFontFile" size="28" />
+    </Label>
 
-    <!-- Formulario genérico (inicio de sesión / activación / perfiles) -->
+    <!-- Formulario genérico (inicio de sesión / activación / mi cuenta) -->
     <Group id="form" visible="false">
-      <Label id="formTitle" translation="[80,220]" width="1100" wrap="true" font="font:MediumBoldSystemFont" color="0xFFFFFFFF" />
-      <Label id="formText" translation="[80,300]" width="1100" wrap="true" maxLines="5" font="font:SmallSystemFont" color="0xB9C2D6FF" lineSpacing="6" />
-      <LabelList id="formList" translation="[80,500]" itemSize="[900,72]" itemSpacing="[0,14]" numRows="5" vertFocusAnimationStyle="floatingFocus"
-        color="0xE6EAF2FF" focusedColor="0x0B0C12FF" font="font:MediumSystemFont" focusedFont="font:MediumBoldSystemFont" />
+      <Label id="formTitle" translation="[96,196]" width="1090" wrap="true" maxLines="2" color="0xF5F5F7FF">
+        <Font role="font" uri="font:BoldSystemFontFile" size="40" />
+      </Label>
+      <Label id="formText" translation="[96,306]" width="1090" wrap="true" maxLines="4" color="0xAEAEB2FF" lineSpacing="6">
+        <Font role="font" uri="font:SystemFontFile" size="28" />
+      </Label>
+      <LabelList id="formList" translation="[96,490]" itemSize="[900,68]" itemSpacing="[0,8]" numRows="6" vertFocusAnimationStyle="floatingFocus"
+        color="0xF5F5F7FF" focusedColor="0x1C1C1EFF" focusBitmapUri="pkg:/images/round.9.png" focusBitmapBlendColor="0xF5F5F7FF">
+        <Font role="font" uri="font:SystemFontFile" size="32" />
+        <Font role="focusedFont" uri="font:BoldSystemFontFile" size="32" />
+      </LabelList>
       <Group id="qrBox" visible="false">
-        <Rectangle translation="[1240,220]" width="560" height="760" color="0x17171CFF" />
-        <Label id="qrTitle" translation="[1280,250]" width="480" text="Más fácil: escanea con tu celular" wrap="true" font="font:MediumBoldSystemFont" color="0xFFFFFFFF" />
-        <Label id="qrText" translation="[1280,360]" width="480" text="Si ya usas CineCasa en tu celular, al escanear toca «Agregar esta tele a mi cuenta» y entra sola." wrap="true" font="font:SmallSystemFont" color="0xB9C2D6FF" />
-        <Rectangle translation="[1340,470]" width="360" height="360" color="0xFFFFFFFF" />
-        <Poster id="qr" translation="[1360,490]" width="320" height="320" />
-        <Label id="qrCode" translation="[1280,860]" width="480" horizAlign="center" font="font:LargeBoldSystemFont" color="0x3D9BFFFF" />
-        <Label id="qrUrl" translation="[1280,930]" width="480" horizAlign="center" text="msantos4321-bit.github.io/reproductor-tv/tv" font="font:SmallestSystemFont" color="0x9AA3B8FF" />
+        <Poster translation="[1240,190]" width="584" height="796" uri="pkg:/images/round.9.png" blendColor="0x2C2C2EFF" />
+        <Label id="qrTitle" translation="[1280,214]" width="504" wrap="true" maxLines="2" color="0xF5F5F7FF">
+          <Font role="font" uri="font:BoldSystemFontFile" size="32" />
+        </Label>
+        <Label id="qrText" translation="[1280,308]" width="504" wrap="true" maxLines="4" color="0xAEAEB2FF">
+          <Font role="font" uri="font:SystemFontFile" size="28" />
+        </Label>
+        <Rectangle translation="[1352,484]" width="360" height="360" color="0xFFFFFFFF" />
+        <Poster id="qr" translation="[1372,504]" width="320" height="320" loadWidth="320" loadHeight="320" loadDisplayMode="scaleToFit" />
+        <Label id="qrCode" translation="[1280,858]" width="504" horizAlign="center" color="0x4C9BFFFF">
+          <Font role="font" uri="font:BoldSystemFontFile" size="44" />
+        </Label>
+        <Label id="qrUrl" translation="[1256,926]" width="552" horizAlign="center" color="0xAEAEB2FF">
+          <Font role="font" uri="font:SystemFontFile" size="24" />
+        </Label>
       </Group>
-      <Label id="formMsg" translation="[80,980]" width="1700" wrap="true" font="font:SmallSystemFont" color="0xFF9F0AFF" />
+      <Label id="formMsg" translation="[96,954]" width="1100" wrap="true" maxLines="2" color="0xFFD60AFF">
+        <Font role="font" uri="font:SystemFontFile" size="28" />
+      </Label>
     </Group>
+
+    <Group id="pgProfiles" visible="false" />
 
     <!-- App principal -->
     <Group id="home" visible="false">
-
-      <!-- Inicio: portada + filas -->
-      <Group id="pgHome">
-        <Poster id="heroImg" translation="[300,0]" width="1620" height="680" loadDisplayMode="scaleToZoom" />
-        <Poster translation="[300,0]" width="1620" height="680" uri="pkg:/images/hero_shade.png" />
-        <Label id="heroKicker" translation="[380,150]" width="1000" font="font:SmallBoldSystemFont" color="0x3D9BFFFF" />
-        <Label id="heroTitle" translation="[380,190]" width="1100" wrap="true" maxLines="2" color="0xFFFFFFFF">
-          <Font role="font" uri="font:BoldSystemFontFile" size="64" />
-        </Label>
-        <Label id="heroMeta" translation="[380,360]" width="1000" font="font:SmallSystemFont" color="0xC3CBE0FF" />
-        <Label id="heroHint" translation="[380,410]" width="1000" font="font:SmallestSystemFont" color="0x8E97ADFF" text="OK: ver detalles" />
-        <RowList id="rows" translation="[340,500]" itemComponentName="PosterItem" numRows="2"
-          itemSize="[1560,400]" rowItemSize="[[220,330]]" rowItemSpacing="[[26,0]]" itemSpacing="[0,40]"
-          showRowLabel="[true]" rowLabelOffset="[[0,14]]" rowLabelColor="0xFFFFFFFF" rowLabelFont="font:MediumBoldSystemFont"
-          rowFocusAnimationStyle="floatingFocus" focusBitmapUri="pkg:/images/focus.9.png" />
-        <Label id="homeMsg" translation="[380,640]" width="1400" wrap="true" font="font:MediumSystemFont" color="0xB9C2D6FF" />
-      </Group>
-
-      <!-- Explorar: categorías + cuadrícula -->
-      <Group id="pgBrowse" visible="false">
-        <Label id="browseTitle" translation="[340,60]" font="font:LargeBoldSystemFont" color="0xFFFFFFFF" />
-        <LabelList id="cats" translation="[340,170]" itemSize="[400,60]" itemSpacing="[0,6]" numRows="13"
-          color="0xC3CBE0FF" focusedColor="0x0B0C12FF" font="font:SmallSystemFont" focusedFont="font:SmallBoldSystemFont" />
-        <PosterGrid id="grid" translation="[790,170]" basePosterSize="[200,300]" itemSpacing="[24,70]" numColumns="5" numRows="2"
-          caption1NumLines="1" posterDisplayMode="scaleToZoom" loadingBitmapUri="pkg:/images/poster.png" failedBitmapUri="pkg:/images/poster.png" />
-        <Label id="info" translation="[790,1010]" width="1080" font="font:SmallSystemFont" color="0x9AA3B8FF" />
-      </Group>
-
-      <!-- Buscar: teclado + resultados al instante -->
-      <Group id="pgSearch" visible="false">
-        <Label translation="[340,60]" text="Buscar" font="font:LargeBoldSystemFont" color="0xFFFFFFFF" />
-        <MiniKeyboard id="kb" translation="[330,150]" />
-        <Label id="sHint" translation="[340,700]" width="560" wrap="true" font="font:SmallSystemFont" color="0x8E97ADFF" text="Escribe parte del nombre: con 2 letras ya ves sugerencias." />
-        <Label translation="[340,800]" text="Búsquedas recientes" font="font:SmallBoldSystemFont" color="0x8E97ADFF" />
-        <LabelList id="sRecent" translation="[340,840]" itemSize="[560,48]" itemSpacing="[0,4]" numRows="4"
-          color="0xC3CBE0FF" focusedColor="0x0B0C12FF" font="font:SmallSystemFont" focusedFont="font:SmallBoldSystemFont" />
-        <RowList id="sRows" translation="[960,110]" itemComponentName="PosterItem" numRows="3"
-          itemSize="[940,320]" rowItemSize="[[170,255]]" rowItemSpacing="[[20,0]]" itemSpacing="[0,10]"
-          showRowLabel="[true]" rowLabelOffset="[[0,10]]" rowLabelColor="0xFFFFFFFF" rowLabelFont="font:SmallBoldSystemFont"
-          rowFocusAnimationStyle="floatingFocus" focusBitmapUri="pkg:/images/focus.9.png" />
-        <Label id="sMsg" translation="[960,120]" width="900" wrap="true" font="font:MediumSystemFont" color="0xB9C2D6FF" />
-      </Group>
-
-      <!-- Detalle de película o serie -->
-      <Group id="pgDetail" visible="false">
-        <Poster id="dBack" width="1920" height="1080" loadDisplayMode="scaleToZoom" />
-        <Poster width="1920" height="1080" uri="pkg:/images/detail_shade.png" />
-        <Poster id="dPoster" translation="[120,130]" width="260" height="390" loadDisplayMode="scaleToZoom" failedBitmapUri="pkg:/images/poster.png" />
-        <Label id="dTitle" translation="[440,130]" width="1360" wrap="true" maxLines="2" color="0xFFFFFFFF">
-          <Font role="font" uri="font:BoldSystemFontFile" size="58" />
-        </Label>
-        <Label id="dMeta" translation="[440,280]" width="1360" font="font:SmallSystemFont" color="0xC3CBE0FF" />
-        <Label id="dPlot" translation="[440,330]" width="1300" wrap="true" maxLines="3" lineSpacing="4" font="font:SmallSystemFont" color="0xE6EAF2FF" />
-        <LabelList id="dButtons" translation="[440,450]" itemSize="[800,62]" itemSpacing="[0,10]" numRows="3"
-          color="0xE6EAF2FF" focusedColor="0x0B0C12FF" font="font:MediumSystemFont" focusedFont="font:MediumBoldSystemFont" />
-        <Group id="dSeries" visible="false">
-          <Label translation="[120,630]" text="Temporadas" font="font:SmallBoldSystemFont" color="0x8E97ADFF" />
-          <LabelList id="dSeasons" translation="[120,675]" itemSize="[260,56]" itemSpacing="[0,6]" numRows="6"
-            color="0xC3CBE0FF" focusedColor="0x0B0C12FF" font="font:SmallSystemFont" focusedFont="font:SmallBoldSystemFont" />
-          <Label translation="[440,630]" text="Episodios" font="font:SmallBoldSystemFont" color="0x8E97ADFF" />
-          <LabelList id="dEps" translation="[440,675]" itemSize="[1360,56]" itemSpacing="[0,6]" numRows="5"
-            color="0xE6EAF2FF" focusedColor="0x0B0C12FF" font="font:SmallSystemFont" focusedFont="font:SmallBoldSystemFont" />
-          <Label id="dEpPlot" translation="[440,990]" width="1360" maxLines="2" wrap="true" font="font:SmallestSystemFont" color="0xB9C2D6FF" />
-        </Group>
-      </Group>
-
+      <Group id="pgHome" visible="false" />
+      <Group id="pgCat" visible="false" />
+      <Group id="pgSearch" visible="false" />
+      <Group id="pgLive" visible="false" />
+      <Group id="pgGuide" visible="false" />
+      <Group id="pgSpace" visible="false" />
+      <Group id="pgPeleas" visible="false" />
+      <Group id="pgSettings" visible="false" />
 
       <!-- Deportes: portada del partido enfocado, filtros y marcadores -->
       <Group id="pgSports" visible="false">
-        <Label id="spKicker" translation="[340,44]" width="1540" height="34" color="0x3D9BFFFF">
+        <Poster translation="[240,40]" width="1584" height="262" uri="pkg:/images/round.9.png" blendColor="0x2C2C2EFF" />
+        <Label id="spKicker" translation="[272,56]" width="1520" height="34" color="0x4C9BFFFF">
           <Font role="font" uri="font:BoldSystemFontFile" size="26" />
         </Label>
-        <Label id="spTitle" translation="[340,96]" width="760" wrap="true" maxLines="2" color="0xFFFFFFFF">
+        <Label id="spTitle" translation="[272,104]" width="760" wrap="true" maxLines="2" color="0xFFFFFFFF">
           <Font role="font" uri="font:BoldSystemFontFile" size="54" />
         </Label>
-        <TeamLogo id="spLgA" translation="[340,92]" size="72" />
-        <Label id="spNA" translation="[432,92]" width="520" height="72" vertAlign="center" color="0xFFFFFFFF">
+        <TeamLogo id="spLgA" translation="[272,100]" size="72" />
+        <Label id="spNA" translation="[364,100]" width="520" height="72" vertAlign="center" color="0xFFFFFFFF">
           <Font role="font" uri="font:BoldSystemFontFile" size="40" />
         </Label>
-        <Label id="spSA" translation="[930,86]" width="150" height="84" horizAlign="right" vertAlign="center" color="0xFFFFFFFF">
+        <Label id="spSA" translation="[862,94]" width="150" height="84" horizAlign="right" vertAlign="center" color="0xFFFFFFFF">
           <Font role="font" uri="font:BoldSystemFontFile" size="60" />
         </Label>
-        <TeamLogo id="spLgH" translation="[340,180]" size="72" />
-        <Label id="spNH" translation="[432,180]" width="520" height="72" vertAlign="center" color="0xFFFFFFFF">
+        <TeamLogo id="spLgH" translation="[272,180]" size="72" />
+        <Label id="spNH" translation="[364,180]" width="520" height="72" vertAlign="center" color="0xFFFFFFFF">
           <Font role="font" uri="font:BoldSystemFontFile" size="40" />
         </Label>
-        <Label id="spSH" translation="[930,174]" width="150" height="84" horizAlign="right" vertAlign="center" color="0xFFFFFFFF">
+        <Label id="spSH" translation="[862,174]" width="150" height="84" horizAlign="right" vertAlign="center" color="0xFFFFFFFF">
           <Font role="font" uri="font:BoldSystemFontFile" size="60" />
         </Label>
-        <Label id="spMeta1" translation="[1140,96]" width="740" wrap="true" maxLines="2" color="0xC3CBE0FF" lineSpacing="4">
+        <Label id="spMeta1" translation="[1060,104]" width="732" wrap="true" maxLines="2" color="0xAEAEB2FF" lineSpacing="4">
           <Font role="font" uri="font:SystemFontFile" size="28" />
         </Label>
-        <Label id="spMeta2" translation="[1140,184]" width="740" wrap="true" maxLines="3" color="0x8E97ADFF" lineSpacing="4">
+        <Label id="spMeta2" translation="[1060,184]" width="732" wrap="true" maxLines="3" color="0xAEAEB2FF" lineSpacing="4">
           <Font role="font" uri="font:SystemFontFile" size="24" />
         </Label>
-        <Label id="spHint" translation="[340,282]" width="1540" color="0x6E7891FF">
-          <Font role="font" uri="font:SystemFontFile" size="22" />
+        <Label id="spHint" translation="[272,258]" width="770" color="0xAEAEB2FF">
+          <Font role="font" uri="font:SystemFontFile" size="24" />
         </Label>
-        <LabelList id="spFilters" vertFocusAnimationStyle="floatingFocus" translation="[330,350]" itemSize="[310,54]" itemSpacing="[0,4]" numRows="12"
-          color="0xC3CBE0FF" focusedColor="0x0B0C12FF" font="font:SmallSystemFont" focusedFont="font:SmallBoldSystemFont" />
-        <RowList id="spRows" translation="[680,346]" itemComponentName="ScoreItem" numRows="3"
-          itemSize="[1220,250]" rowItemSize="[[380,190]]" rowItemSpacing="[[20,0]]" itemSpacing="[0,20]"
+        <ChipBar id="spFilters" translation="[240,316]" maxW="1584" />
+        <RowList id="spRows" translation="[240,388]" itemComponentName="ScoreItem" numRows="3"
+          itemSize="[1584,250]" rowItemSize="[[380,190]]" rowItemSpacing="[[20,0]]" itemSpacing="[0,20]"
           showRowLabel="[true]" rowLabelOffset="[[0,12]]" rowLabelColor="0xFFFFFFFF" rowLabelFont="font:SmallBoldSystemFont"
           rowFocusAnimationStyle="floatingFocus" focusBitmapUri="pkg:/images/focus.9.png" drawFocusFeedbackOnTop="true" />
-        <Label id="spMsg" translation="[690,380]" width="1160" wrap="true" maxLines="6" color="0xB9C2D6FF" lineSpacing="6">
+        <Label id="spMsg" horizAlign="center" translation="[240,460]" width="1584" wrap="true" maxLines="6" color="0xAEAEB2FF" lineSpacing="6">
           <Font role="font" uri="font:SystemFontFile" size="30" />
         </Label>
       </Group>
 
       <!-- Información: partido, detalle, equipo, tablas, elegir equipos, quiniela -->
       <Group id="pgInfo" visible="false">
-        <Label id="ipKicker" translation="[80,40]" width="1760" height="34" color="0x3D9BFFFF">
+        <Label id="ipKicker" translation="[96,54]" width="1728" height="34" color="0x4C9BFFFF">
           <Font role="font" uri="font:BoldSystemFontFile" size="26" />
         </Label>
         <Group id="ipMatch">
-          <TeamLogo id="ipLgA" translation="[80,88]" size="110" />
-          <Label id="ipNA" translation="[210,98]" width="500" height="54" color="0xFFFFFFFF">
+          <TeamLogo id="ipLgA" translation="[96,96]" size="110" />
+          <Label id="ipNA" translation="[226,106]" width="500" height="54" color="0xFFFFFFFF">
             <Font role="font" uri="font:BoldSystemFontFile" size="40" />
           </Label>
-          <Label id="ipRA" translation="[210,152]" width="500" color="0x8E97ADFF">
+          <Label id="ipRA" translation="[226,160]" width="500" color="0xAEAEB2FF">
             <Font role="font" uri="font:SystemFontFile" size="24" />
           </Label>
-          <Label id="ipSA" translation="[700,78]" width="180" height="120" horizAlign="right" vertAlign="center" color="0xFFFFFFFF">
+          <Label id="ipSA" translation="[700,86]" width="180" height="120" horizAlign="right" vertAlign="center" color="0xFFFFFFFF">
             <Font role="font" uri="font:BoldSystemFontFile" size="92" />
           </Label>
-          <Label id="ipMid" translation="[880,90]" width="160" height="96" horizAlign="center" vertAlign="center" wrap="true" maxLines="3" color="0xB9C2D6FF">
+          <Label id="ipMid" translation="[880,98]" width="160" height="96" horizAlign="center" vertAlign="center" wrap="true" maxLines="3" color="0xAEAEB2FF">
             <Font role="font" uri="font:SystemFontFile" size="24" />
           </Label>
-          <Label id="ipSH" translation="[1040,78]" width="180" height="120" vertAlign="center" color="0xFFFFFFFF">
+          <Label id="ipSH" translation="[1040,86]" width="180" height="120" vertAlign="center" color="0xFFFFFFFF">
             <Font role="font" uri="font:BoldSystemFontFile" size="92" />
           </Label>
-          <Label id="ipNH" translation="[1220,98]" width="490" height="54" horizAlign="right" color="0xFFFFFFFF">
+          <Label id="ipNH" translation="[1204,106]" width="490" height="54" horizAlign="right" color="0xFFFFFFFF">
             <Font role="font" uri="font:BoldSystemFontFile" size="40" />
           </Label>
-          <Label id="ipRH" translation="[1220,152]" width="490" horizAlign="right" color="0x8E97ADFF">
+          <Label id="ipRH" translation="[1204,160]" width="490" horizAlign="right" color="0xAEAEB2FF">
             <Font role="font" uri="font:SystemFontFile" size="24" />
           </Label>
-          <TeamLogo id="ipLgH" translation="[1730,88]" size="110" />
+          <TeamLogo id="ipLgH" translation="[1714,96]" size="110" />
         </Group>
         <Group id="ipPlain" visible="false">
-          <TeamLogo id="ipLogo" translation="[80,70]" size="130" />
-          <Label id="ipTitle" translation="[240,92]" width="1600" height="66" color="0xFFFFFFFF">
+          <TeamLogo id="ipLogo" translation="[96,84]" size="130" />
+          <Label id="ipTitle" translation="[256,100]" width="1568" height="66" color="0xFFFFFFFF">
             <Font role="font" uri="font:BoldSystemFontFile" size="54" />
           </Label>
-          <Label id="ipSub" translation="[240,168]" width="1600" wrap="true" maxLines="2" color="0x9AA3B8FF" lineSpacing="4">
+          <Label id="ipSub" translation="[256,172]" width="1568" wrap="true" maxLines="2" color="0x9AA3B8FF" lineSpacing="4">
             <Font role="font" uri="font:SystemFontFile" size="26" />
           </Label>
         </Group>
-        <Label id="ipInfo" translation="[80,232]" width="1760" color="0xB9C2D6FF">
+        <Label id="ipInfo" translation="[96,246]" width="1728" color="0xAEAEB2FF">
           <Font role="font" uri="font:SystemFontFile" size="26" />
         </Label>
-        <LabelList id="ipTabs" vertFocusAnimationStyle="floatingFocus" translation="[70,316]" itemSize="[310,58]" itemSpacing="[0,6]" numRows="10"
-          color="0xC3CBE0FF" focusedColor="0x0B0C12FF" font="font:SmallSystemFont" focusedFont="font:SmallBoldSystemFont" />
-        <MarkupList id="ipList" translation="[420,310]" itemComponentName="InfoRow" itemSize="[1420,68]" itemSpacing="[0,6]" numRows="9"
+        <LabelList id="ipTabs" focusBitmapUri="pkg:/images/round.9.png" focusBitmapBlendColor="0xF5F5F7FF" vertFocusAnimationStyle="floatingFocus" translation="[96,316]" itemSize="[300,58]" itemSpacing="[0,6]" numRows="10"
+          color="0xAEAEB2FF" focusedColor="0x1C1C1EFF" font="font:SmallSystemFont" focusedFont="font:SmallBoldSystemFont" />
+        <MarkupList id="ipList" translation="[430,310]" itemComponentName="InfoRow" itemSize="[1394,68]" itemSpacing="[0,6]" numRows="9"
           drawFocusFeedback="true" drawFocusFeedbackOnTop="true" focusBitmapUri="pkg:/images/focus.9.png" vertFocusAnimationStyle="floatingFocus" />
-        <Label id="ipFoot" translation="[80,1032]" width="1760" color="0x5C6478FF">
-          <Font role="font" uri="font:SystemFontFile" size="20" />
+        <Label id="ipFoot" translation="[96,996]" width="1728" color="0xAEAEB2FF">
+          <Font role="font" uri="font:SystemFontFile" size="24" />
         </Label>
       </Group>
 
-      <!-- Menú lateral -->
-      <Group id="side">
-        <Rectangle width="300" height="1080" color="0x0E1018F0" />
-        <Label text="CineCasa" translation="[40,50]" color="0xFFFFFFFF">
-          <Font role="font" uri="font:BoldSystemFontFile" size="44" />
-        </Label>
-        <Label id="profName" translation="[42,112]" width="240" font="font:SmallestSystemFont" color="0x8E97ADFF" />
-        <LabelList id="sections" vertFocusAnimationStyle="floatingFocus" translation="[24,190]" itemSize="[252,64]" itemSpacing="[0,6]" numRows="8"
-          color="0xC3CBE0FF" focusedColor="0x0B0C12FF" font="font:MediumSystemFont" focusedFont="font:MediumBoldSystemFont" />
-        <Label id="codeLbl" translation="[42,1010]" width="240" font="font:SmallestSystemFont" color="0x5C6478FF" />
-      </Group>
+      <Group id="pgDetail" visible="false" />
+      <SideMenu id="side" />
+      <Group id="pgOver" visible="false" />
     </Group>
 
     <Timer id="pairTimer" repeat="true" duration="3" />
     <Timer id="progTimer" repeat="true" duration="30" />
     <Timer id="pingTimer" repeat="true" duration="180" />
-    <Video id="video" width="1920" height="1080" visible="false" enableUI="true" />
-
+    <Video id="video" width="1920" height="1080" visible="false" enableUI="false" />
+    <Group id="osd" visible="false" />
     <!-- Aviso de tus equipos (anotó, empezó, terminó) -->
-    <Group id="spBanner" visible="false" translation="[1150,40]">
-      <Rectangle width="730" height="132" color="0x1C1F2AF4" />
-      <Rectangle width="6" height="132" color="0x3D9BFFFF" />
+    <Group id="spBanner" visible="false" translation="[1094,54]">
+      <Rectangle width="730" height="132" color="0x2C2C2EF4" />
+      <Rectangle width="6" height="132" color="0x4C9BFFFF" />
       <TeamLogo id="bnA" translation="[24,34]" size="64" />
       <TeamLogo id="bnH" translation="[96,34]" size="64" />
       <Label id="bnTitle" translation="[184,20]" width="520" color="0xFFFFFFFF">
@@ -228,14 +203,14 @@
     </Group>
 
     <!-- Marcador chico mientras ves el canal del partido -->
-    <Group id="spMini" visible="false" translation="[1440,40]">
-      <Rectangle width="440" height="112" color="0x0E1018E6" />
+    <Group id="spMini" visible="false" translation="[1384,54]">
+      <Rectangle width="440" height="112" color="0x151517E6" />
       <TeamLogo id="mnA" translation="[18,28]" size="56" />
       <TeamLogo id="mnH" translation="[80,28]" size="56" />
       <Label id="mnTxt" translation="[152,18]" width="276" color="0xFFFFFFFF">
         <Font role="font" uri="font:BoldSystemFontFile" size="32" />
       </Label>
-      <Label id="mnSub" translation="[152,62]" width="276" color="0xB9C2D6FF">
+      <Label id="mnSub" translation="[152,62]" width="276" color="0xAEAEB2FF">
         <Font role="font" uri="font:SystemFontFile" size="24" />
       </Label>
     </Group>

@@ -3,6 +3,7 @@
   <interface>
     <field id="request" type="assocarray" />
     <field id="response" type="assocarray" />
+    <field id="more" type="node" alwaysNotify="true" />
   </interface>
   <script type="text/brightscript" uri="HttpTask.brs" />
 </component>

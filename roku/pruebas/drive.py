@@ -10,7 +10,8 @@ env = dict(os.environ, TZ="America/Tijuana")
 pid, fd = pty.fork()
 if pid == 0:
     os.chdir("/home/claude/rokusim")
-    os.execvpe("node", ["node", "node_modules/brs-node/bin/brs.cli.js", "-s", "shot.png", "-c", "0", "-k", deep, "/tmp/rokutest.zip"], env)
+    extra = [] if os.environ.get("SIN_DATOS") else ["-k", deep]   # SIN_DATOS=1: tele recién instalada
+    os.execvpe("node", ["node", "node_modules/brs-node/bin/brs.cli.js", "-s", "shot.png", "-c", "0", *extra, "/tmp/rokutest.zip"], env)
 out = b""
 def pump(sec):
     global out
@@ -32,6 +33,8 @@ for st in steps:
                 k, n = k.split("*"); n = int(n)
             for _ in range(n):
                 os.write(fd, KEYS[k]); pump(0.6)
+    elif cmd == "modo":
+        open("/tmp/mockmode", "w").write(arg)
     elif cmd == "w":
         pump(float(arg))
     elif cmd == "s":

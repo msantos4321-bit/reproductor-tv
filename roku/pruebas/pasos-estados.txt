@@ -1,0 +1,21 @@
+# Títulos muy largos, 3,000 canales y vacío (el modo cambia en caliente el servidor falso)
+modo largo
+w 2
+k ok
+w 5
+s e1-largo
+modo miles
+k left down ok
+w 30
+k ok
+w 2
+k down*15
+w 4
+s e2-miles
+modo vacio
+k back back
+w 1
+k down*6 ok
+w 5
+s e3-vacio
+modo

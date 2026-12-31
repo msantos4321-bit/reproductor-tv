@@ -1,0 +1,9 @@
+modo
+w 5
+k down*3 ok
+w 4
+s u1-esperando
+modo aprobar
+w 12
+s u2-unida
+modo
