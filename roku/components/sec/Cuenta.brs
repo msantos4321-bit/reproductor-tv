@@ -433,8 +433,10 @@ sub startHousePair()
     m.qrText.text = "Si ya usas CineCasa en tu celular, al escanear toca «Agregar esta tele a mi cuenta» y entra sola."
     m.qrUrl.text = "msantos4321-bit.github.io/reproductor-tv/tv"
     newHp()
+    hp = m.hpCode
     code = Left(m.hpCode, 3) + " " + Right(m.hpCode, 3)
     showForm("Código: " + code, "Escanea el QR con tu celular, o abre CineCasa en tu celular o tablet → Más → «Agregar otra tele o celular», escribe " + code + " y toca «Aprobar».", ["Cancelar"], "hpair")
+    m.hpCode = hp ' showForm limpia el código al cerrar lo anterior
     m.formMsg.text = "Esperando la aprobación… (el código dura 15 minutos)"
     url = "https://msantos4321-bit.github.io/reproductor-tv/tv/?p=" + m.hpCode
     m.qr.uri = "https://api.qrserver.com/v1/create-qr-code/?size=320x320&margin=0&data=" + url.EncodeUriComponent()

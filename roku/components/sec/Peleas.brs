@@ -525,7 +525,7 @@ sub pelCard(id as string)
             if e.main.a.rec <> "" or e.main.b.rec <> "" then m.pcFoot.text = "Récords: Wikipedia"
         end if
     else
-        m.pcFoot.text = "Datos: ESPN   ·   Horas de Tijuana"
+        m.pcFoot.text = "Datos: ESPN   ·   Hora de tu tele"
     end if
     if root.getChildCount() > 0 then m.pcList.jumpToItem = 0
     m.pcBtns.setFocus(true)
