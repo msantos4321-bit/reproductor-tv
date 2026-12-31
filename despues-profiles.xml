@@ -1,0 +1,5 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+<string name="list">{&quot;p1&quot;: {&quot;name&quot;: &quot;Prueba&quot;, &quot;color&quot;: 0, &quot;pin&quot;: &quot;&quot;, &quot;kids&quot;: false, &quot;admin&quot;: true, &quot;created&quot;: 1}}</string>
+<string name="deviceDefault">p1</string>
+</map>

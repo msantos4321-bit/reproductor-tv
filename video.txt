@@ -1,0 +1,37 @@
+12-31 18:16:51.205  4645  4645 I ExoPlayerImpl: Init 8013ce4 [AndroidXMedia3/1.5.1] [generic_x86, Android SDK built for x86, Google, 25]
+12-31 18:16:54.651  1381  1860 I MediaPlayerService: MediaPlayerService::getOMX
+12-31 18:16:54.652  4645  4812 I OMXClient: MuxOMX ctor
+12-31 18:16:54.652  1378  1859 I OMXMaster: makeComponentInstance(OMX.google.h264.decoder) in mediacodec process
+12-31 18:16:54.664  4645  4811 I MediaCodec: [OMX.google.h264.decoder] setting surface generation to 4756481
+12-31 18:16:54.664  1378  1378 W OMXNodeInstance: [5620022:google.h264.decoder] component does not support metadata mode; using fallback
+12-31 18:16:54.664  4645  4812 E ACodec  : [OMX.google.h264.decoder] storeMetaDataInBuffers failed w/ err -1010
+12-31 18:16:54.664  1378  1946 D SoftVideoDecoderOMXComponent: Color Aspects preference: 1 
+12-31 18:16:54.664  1378  1946 E OMXNodeInstance: setConfig(5620022:google.h264.decoder, ConfigPriority(0x6f800002)) ERROR: UnsupportedIndex(0x8000101a)
+12-31 18:16:54.664  1378  1946 E OMXNodeInstance: getConfig(5620022:google.h264.decoder, ??(0x7f000003)) ERROR: UnsupportedSetting(0x80001019)
+12-31 18:16:54.681  1381  1860 I MediaPlayerService: MediaPlayerService::getOMX
+12-31 18:16:54.681  4645  4815 I OMXClient: MuxOMX ctor
+12-31 18:16:54.681  1378  1945 I OMXMaster: makeComponentInstance(OMX.google.aac.decoder) in mediacodec process
+12-31 18:16:54.686  1378  1859 E OMXNodeInstance: setConfig(5620023:google.aac.decoder, ConfigPriority(0x6f800002)) ERROR: Undefined(0x80001001)
+12-31 18:16:54.698  1378  4813 D SoftVideoDecoderOMXComponent: Color Aspects preference: 1 
+12-31 18:16:54.713  1378  1946 E OMXNodeInstance: getConfig(5620022:google.h264.decoder, ??(0x7f000003)) ERROR: UnsupportedSetting(0x80001019)
+12-31 18:16:54.745  4645  4811 D MediaCodec: [OMX.google.h264.decoder] setting dataspace on output surface to #104
+12-31 18:17:04.051  4645  4811 I MediaCodec: [OMX.google.h264.decoder] setting surface generation to 4756482
+12-31 18:17:04.055  4645  4645 I ExoPlayerImpl: Release 8013ce4 [AndroidXMedia3/1.5.1] [generic_x86, Android SDK built for x86, Google, 25] [media3.common, media3.exoplayer, media3.decoder, media3.datasource, media3.ui, media3.extractor]
+12-31 18:18:47.852  4645  4645 I ExoPlayerImpl: Init cf94915 [AndroidXMedia3/1.5.1] [generic_x86, Android SDK built for x86, Google, 25]
+12-31 18:18:47.869  1547  2122 I MediaFocusControl:  AudioFocus  requestAudioFocus() from uid/pid 10084/4645 clientId=android.media.AudioManager@6a26d11androidx.media3.exoplayer.AudioFocusManager$AudioFocusListener@c89ce76 req=1 flags=0x0
+12-31 18:18:48.092  1381  1393 I MediaPlayerService: MediaPlayerService::getOMX
+12-31 18:18:48.092  4645  5599 I OMXClient: MuxOMX ctor
+12-31 18:18:48.093  1378  1378 I OMXMaster: makeComponentInstance(OMX.google.h264.decoder) in mediacodec process
+12-31 18:18:48.119  4645  5598 I MediaCodec: [OMX.google.h264.decoder] setting surface generation to 4756483
+12-31 18:18:48.119  1378  1946 W OMXNodeInstance: [5620024:google.h264.decoder] component does not support metadata mode; using fallback
+12-31 18:18:48.119  4645  5599 E ACodec  : [OMX.google.h264.decoder] storeMetaDataInBuffers failed w/ err -1010
+12-31 18:18:48.120  1378  1946 D SoftVideoDecoderOMXComponent: Color Aspects preference: 1 
+12-31 18:18:48.120  1378  1859 E OMXNodeInstance: setConfig(5620024:google.h264.decoder, ConfigPriority(0x6f800002)) ERROR: UnsupportedIndex(0x8000101a)
+12-31 18:18:48.120  1378  1387 E OMXNodeInstance: getConfig(5620024:google.h264.decoder, ??(0x7f000003)) ERROR: UnsupportedSetting(0x80001019)
+12-31 18:18:48.126  1378  5600 D SoftVideoDecoderOMXComponent: Color Aspects preference: 1 
+12-31 18:18:48.126  1381  1393 I MediaPlayerService: MediaPlayerService::getOMX
+12-31 18:18:48.129  4645  5603 I OMXClient: MuxOMX ctor
+12-31 18:18:48.129  1378  1945 I OMXMaster: makeComponentInstance(OMX.google.aac.decoder) in mediacodec process
+12-31 18:18:48.132  1378  1945 E OMXNodeInstance: setConfig(5620025:google.aac.decoder, ConfigPriority(0x6f800002)) ERROR: Undefined(0x80001001)
+12-31 18:18:48.134  1378  1859 E OMXNodeInstance: getConfig(5620024:google.h264.decoder, ??(0x7f000003)) ERROR: UnsupportedSetting(0x80001019)
+12-31 18:18:48.217  4645  5598 D MediaCodec: [OMX.google.h264.decoder] setting dataspace on output surface to #104

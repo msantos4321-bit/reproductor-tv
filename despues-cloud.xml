@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="licCode">CC-TEST-0001</string>
+    <long name="licOkAt" value="1798740927178" />
+    <string name="deviceId">humo0001</string>
+    <string name="outbox">[{&quot;scope&quot;:&quot;_&quot;,&quot;kind&quot;:&quot;device&quot;,&quot;key&quot;:&quot;humo0001&quot;,&quot;deleted&quot;:false,&quot;data&quot;:{&quot;name&quot;:&quot;Android SDK built for x86&quot;,&quot;model&quot;:&quot;Android SDK built for x86&quot;,&quot;seen&quot;:1798740967604,&quot;version&quot;:&quot;1.0.79&quot;}}]</string>
+    <int name="syncSchema" value="2" />
+    <boolean name="hhJoined" value="false" />
+</map>
