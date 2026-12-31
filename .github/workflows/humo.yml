@@ -4,7 +4,7 @@ on:
   push:
     branches: [humo]
 permissions:
-  contents: read
+  contents: write
   actions: read
 jobs:
   humo:
@@ -17,6 +17,7 @@ jobs:
         include:
           - { nombre: celular-14, img: "system-images;android-34;google_apis;x86_64", dev: pixel_6, tv: 0 }
           - { nombre: tele-14, img: "system-images;android-34;android-tv;x86", dev: tv_1080p, tv: 1 }
+          - { nombre: tele-11, img: "system-images;android-30;android-tv;x86", dev: tv_1080p, tv: 1 }
           - { nombre: viejo-7, img: "system-images;android-25;google_apis;x86", dev: pixel, tv: 0 }
     steps:
       - uses: actions/checkout@v4
@@ -45,6 +46,7 @@ jobs:
       - name: Probar
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          adb start-server; mkdir -p ~/.android; [ -f ~/.android/adbkey ] || adb keygen ~/.android/adbkey; cp ~/.android/adbkey* /tmp/avd/; adb kill-server; export ADB_VENDOR_KEYS=/tmp/avd/adbkey; adb start-server
           cd humo; (python3 servidor.py > srv.log 2>&1 &)
           (emulator -avd p -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 -dns-server 127.0.0.2 > emu.log 2>&1 &)
           sleep 25; pgrep -f qemu-system >/dev/null || { cat emu.log; ls -R /tmp/avd | head; exit 1; }
@@ -52,6 +54,10 @@ jobs:
           sleep 25; adb shell settings put global window_animation_scale 0; adb shell input keyevent 82
           adb shell "ping -c1 -W2 wnwecaapchcfhcljsvli.supabase.co" 2>&1 | head -2
           bash humo.sh ${{ matrix.tv }}; R=$?; tail -3 srv.log; cp /home/claude/rokusim/mock.log salida/ ; exit $R
-      - uses: actions/upload-artifact@v4
+      - name: Mandar capturas a la rama humo-capturas
         if: always()
-        with: { name: "humo-${{ matrix.nombre }}", path: humo/salida }
+        run: |
+          [ -d humo/salida ] || exit 0
+          cd humo/salida && for f in *.png; do [ -s "$f" ] && ffmpeg -loglevel error -y -i "$f" -vf scale=-2:900 "${f%.png}.jpg"; rm -f "$f"; done; rm -f mock.log
+          git init -q . && git checkout -qb x && git add -A && git -c user.name=humo -c user.email=noreply@anthropic.com commit -qm "Capturas de humo"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "x:humo-capturas-${{ matrix.nombre }}"

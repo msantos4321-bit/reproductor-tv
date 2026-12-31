@@ -71,7 +71,7 @@ shot 5-aviso; cayo aviso
 abre; sleep 10
 if [ $TV = 1 ]; then adb shell monkey -p $PKG --throttle 120 --pct-touch 0 --pct-motion 0 --pct-trackball 0 --pct-syskeys 0 --pct-appswitch 2 --pct-anyevent 0 --pct-nav 55 --pct-majornav 43 --ignore-security-exceptions -s 7 2500 > $OUT/monkey.txt 2>&1
 else adb shell monkey -p $PKG --throttle 120 --pct-syskeys 0 --pct-anyevent 0 -s 7 2500 > $OUT/monkey.txt 2>&1; fi
-tail -2 $OUT/monkey.txt; grep -q "Monkey finished" $OUT/monkey.txt && bien "2,500 toques al azar" || mal "los toques al azar se detuvieron"
+tail -2 $OUT/monkey.txt; grep -q "Events injected: 2500" $OUT/monkey.txt && bien "2,500 toques al azar" || mal "los toques al azar se detuvieron"
 grep -q "ANR in\|NOT RESPONDING" $OUT/monkey.txt && mal "se congeló"
 shot 6-azar; cayo azar
 [ $MAL = 0 ] && echo "TODO BIEN" || echo "HAY FALLAS"
